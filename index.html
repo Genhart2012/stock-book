@@ -1,0 +1,2278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Daily Stock Book</title>
+<script>
+/* Build name: the same in Code.gs. preDeployCheck compares them. */
+var DSB_BUILD = 'DAILY STOCK BOOK 2026-12-22B';
+/* Inside Apps Script the page runs on googleusercontent.com; on GitHub it does not. */
+window.__IN_GAS = /\.googleusercontent\.com$/.test(location.hostname);
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#140E12">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   TWO LOOKS, chosen per phone under More › Look.
+   Both are drawn in Ahavah's pattern (cards, round buttons, the
+   floating bar at the bottom, the soft glow at the top, the same font).
+   data-skin = night | ledger     data-theme = dark | light
+   ============================================================ */
+:root{--fBody:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;--fNum:"Plus Jakarta Sans",system-ui,sans-serif;
+  --r:18px;--rSm:14px;--rBig:24px;--rPill:999px;--heroW:800;--heroT:-.03em;--cardBd:1px;--pad:15px;--tileH:78px;--btnP:16px;--btnF:16px;--ctF:20px}
+/* Night Shop: deep wine with rose. The default. */
+:root[data-skin="night"]{
+  --bg:#140E12;--surf:#20171C;--surf2:#2A1F25;--surf3:#3C2C34;--line:#2E2229;--line2:#3D2D35;
+  --tx:#F5ECEF;--dim:#B9A3AC;--tx2:#DDCBD2;
+  --brand:#F2789B;--onKey:#2A0B16;--tint:#3D1E29;--cold:#F0A6BE;
+  --money:#5FD3A0;--moneyBg:#173529;--warm:#F2B861;--warmBg:#3A2E14;--alarm:#FF9A90;--alarmBg:#3D1F1B;
+  --nav:rgba(42,31,37,.70);--glow:rgba(242,120,155,.13)}
+:root[data-skin="night"][data-theme="light"]{
+  --bg:#FAF4F6;--surf:#FFFFFF;--surf2:#F3E9ED;--surf3:#E6D5DC;--line:#EEE2E7;--line2:#DCC9D1;
+  --tx:#2A1019;--dim:#74535F;--tx2:#4A2A36;
+  --brand:#B8325A;--onKey:#FFFFFF;--tint:#FBE3EA;--cold:#C2557A;
+  --money:#0F7A52;--moneyBg:#E0F2E9;--warm:#8A5A00;--warmBg:#FBEFD9;--alarm:#B3261E;--alarmBg:#FBE4E1;
+  --nav:rgba(255,255,255,.80);--glow:rgba(184,50,90,.07)}
+/* Ledger: espresso and paper cream, copper, sharp corners, typewriter numbers. */
+:root[data-skin="ledger"]{--r:6px;--rSm:4px;--rBig:8px;--rPill:6px;--fNum:"IBM Plex Mono",monospace;--heroW:600;--heroT:-.02em;--tileH:70px;--btnP:14px;--btnF:15.5px;--ctF:19px;
+  --bg:#15110D;--surf:#1D1814;--surf2:#26201A;--surf3:#3A3027;--line:#3A3128;--line2:#4A3E33;
+  --tx:#F4EDE3;--dim:#B0A291;--tx2:#D9CDBE;
+  --brand:#E3926A;--onKey:#2A1206;--tint:#3A2418;--cold:#E8B08F;
+  --money:#8FD17A;--moneyBg:#1F3018;--warm:#E6B45E;--warmBg:#3A2C14;--alarm:#E8786E;--alarmBg:#3A1C18;
+  --nav:rgba(38,32,26,.94);--glow:rgba(0,0,0,0)}
+:root[data-skin="ledger"][data-theme="light"]{
+  --bg:#F8F3EA;--surf:#FFFDF8;--surf2:#F0E8DA;--surf3:#E0D4C1;--line:#DCCFBC;--line2:#C9B9A2;
+  --tx:#231B12;--dim:#6E6150;--tx2:#433628;
+  --brand:#A44E2A;--onKey:#FFFFFF;--tint:#F6E1D4;--cold:#B86A45;
+  --money:#2E6B33;--moneyBg:#E2F0DF;--warm:#8A5A14;--warmBg:#F8EBD3;--alarm:#A32C22;--alarmBg:#F8E1DE;
+  --nav:rgba(255,253,248,.96);--glow:rgba(0,0,0,0)}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;padding:0;background:#140E12}
+body{background:var(--bg);color:var(--tx);font-family:var(--fBody);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(640px 260px at 50% -120px,var(--glow),transparent 70%);background-repeat:no-repeat;overflow-x:clip}
+.num{font-family:var(--fNum);font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+
+/* ---------- PHONE (the base). Laptop rules live only inside @media (min-width:900px) at the end. ---------- */
+#shell{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 8px;position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.logo{width:36px;height:36px;border-radius:12px;background:var(--brand);color:var(--onKey);display:grid;place-items:center;flex:0 0 auto}
+.bar h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .when{color:var(--dim);font-size:12.5px;display:block;margin-top:1px;font-weight:600}
+.icon{flex:0 0 auto;width:42px;height:42px;border-radius:var(--rPill);border:0;background:var(--surf2);color:var(--tx);font-size:16px;cursor:pointer;font-family:inherit;display:grid;place-items:center;line-height:1}
+.icon:active{background:var(--surf3)}
+main{flex:1;padding:4px 16px 120px}
+footer{padding:0 16px 130px;color:var(--dim);font-size:12.5px;line-height:1.5;text-align:center}
+
+.hero{padding:16px var(--pad);margin:0 0 10px;background:var(--surf);border:var(--cardBd) solid rgba(127,127,127,.10);border-radius:var(--r);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 12px 32px -20px rgba(0,0,0,.45)}
+.hero .cap{color:var(--dim);font-size:13px;margin:0 0 4px;font-weight:700}
+.hero .fig{font-size:clamp(38px,12vw,52px);font-weight:var(--heroW);line-height:1.02;letter-spacing:var(--heroT);margin:0}
+.hero .fig .cur{font-size:.38em;font-weight:700;color:var(--dim);vertical-align:.5em;margin-right:.25em;letter-spacing:0}
+.hero .read{margin:8px 0 0;font-size:13.5px;color:var(--tx2)}
+.hero .read b{color:var(--tx);font-weight:700}
+.gauge{display:flex;height:7px;border-radius:999px;overflow:hidden;margin:-2px 0 12px;background:var(--surf3)}
+.gauge i{display:block;height:100%}
+:root[data-skin="ledger"] .hero{box-shadow:none;border-color:var(--line)}
+
+.card{background:var(--surf);border:var(--cardBd) solid rgba(127,127,127,.10);border-radius:var(--r);padding:var(--pad);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 12px 32px -20px rgba(0,0,0,.45)}
+:root[data-theme="light"] .card,:root[data-theme="light"] .hero{box-shadow:0 8px 24px -18px rgba(0,0,0,.25)}
+:root[data-skin="ledger"] .card{box-shadow:none;border-color:var(--line)}
+.k{display:flex;justify-content:space-between;gap:14px;align-items:baseline}
+.k + .k{margin-top:9px}
+.k dt{color:var(--dim);font-size:14.5px;min-width:0}
+.k dd{margin:0;font-weight:700;flex:0 0 auto}
+.k.b dd{font-size:19px;font-weight:800}
+:root[data-skin="ledger"] .k{border-bottom:1px dotted var(--line);padding-bottom:7px}
+dl{margin:0}
+.rule{height:1px;background:var(--line);margin:12px 0}
+.lede{font-size:12.5px;color:var(--dim);margin:22px 2px 8px;font-weight:800}
+.gap{height:10px}
+.good{color:var(--money)!important}.bad{color:var(--alarm)!important}.warn{color:var(--warm)!important}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:var(--rPill);padding:var(--btnP);min-height:52px;
+  font:inherit;font-size:var(--btnF);font-weight:800;cursor:pointer;background:var(--surf2);color:var(--tx);text-align:center;text-decoration:none}
+.btn:active{filter:brightness(1.12)}
+.btn.key{background:var(--brand);color:var(--onKey)}
+.btn.line{background:transparent;border:1.5px solid var(--brand);color:var(--brand)}
+.btn.warnline{background:transparent;border:1.5px solid var(--alarm);color:var(--alarm)}
+.btn.sm{padding:10px 14px;min-height:44px;font-size:14px}
+.btn + .btn{margin-top:8px}
+.btn[disabled]{opacity:.4;cursor:default}
+
+.nav{background:var(--surf);border:var(--cardBd) solid rgba(127,127,127,.10);border-radius:var(--r);overflow:hidden;padding:2px var(--pad)}
+:root[data-skin="ledger"] .nav{border-color:var(--line)}
+.nav button{display:flex;width:100%;align-items:center;gap:12px;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;min-height:56px;font:inherit;font-size:15px;
+  color:var(--tx);cursor:pointer;text-align:left}
+:root[data-skin="ledger"] .nav button{border-top-style:dotted}
+.nav button:first-child{border-top:0}
+.nav button .mi{width:36px;height:36px;border-radius:12px;background:var(--tint);color:var(--brand);display:grid;place-items:center;flex:0 0 36px}
+:root[data-skin="ledger"] .nav button .mi{border-radius:4px}
+.nav button span.g{flex:1;min-width:0;font-weight:700}
+.nav button em{font-style:normal;color:var(--dim);font-size:12.5px;display:block;font-weight:500}
+.nav button .val{flex:0 0 auto;font-weight:700;font-family:var(--fNum)}
+.nav button .chev{color:var(--dim);flex:0 0 auto}
+
+.inp{width:100%;background:var(--surf);border:1.5px solid var(--line2);border-radius:var(--rSm);padding:13px 15px;color:var(--tx);font:inherit;font-size:16px;min-height:50px}
+.inp:focus{outline:0;border-color:var(--brand)}
+.fld{display:block;margin-bottom:16px}
+.fld .t{display:block;font-weight:700;margin-bottom:4px;font-size:15px}
+.fld .h{display:block;color:var(--dim);font-size:13.5px;margin-bottom:8px;line-height:1.35}
+
+.tally{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{position:relative;background:var(--surf);border:1.5px solid rgba(127,127,127,.10);border-radius:var(--rSm);padding:12px;cursor:pointer;text-align:left;font:inherit;color:var(--tx);min-height:var(--tileH)}
+:root[data-skin="ledger"] .tile{border-color:var(--line)}
+.tile:active{background:var(--surf2)}
+.tile.has{border-color:var(--brand);background:var(--tint)}
+.tile .nm{display:block;font-size:14px;font-weight:700;line-height:1.25;padding-right:36px;overflow-wrap:anywhere}
+.tile .ct{display:block;margin-top:6px;font-size:var(--ctF);font-weight:800;color:var(--brand);font-family:var(--fNum)}
+.tile .ct small{font-size:12px;font-weight:600;color:var(--dim);margin-left:4px;font-family:var(--fBody)}
+.tile .zero{display:block;margin-top:6px;font-size:12.5px;color:var(--dim)}
+.tile .less{position:absolute;top:7px;right:7px;width:32px;height:32px;border-radius:50%;border:0;background:var(--surf3);color:var(--tx);font-size:19px;line-height:32px;
+  text-align:center;cursor:pointer;visibility:hidden;-webkit-user-select:none;user-select:none}
+.tile.has .less{visibility:visible}
+.was{font-size:11.5px;color:var(--dim);text-decoration:line-through;margin-left:6px;font-weight:700;font-family:var(--fBody)}
+.rank{display:block;margin:16px 2px 8px;font-size:12px;color:var(--dim);font-weight:700}
+
+.line{display:flex;gap:11px;align-items:flex-start;background:var(--surf);border:var(--cardBd) solid rgba(127,127,127,.10);border-radius:var(--rSm);padding:12px 14px}
+:root[data-skin="ledger"] .line{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:11px 0}
+.line + .line{margin-top:6px}
+:root[data-skin="ledger"] .line + .line{margin-top:0}
+.line .bod{flex:1;min-width:0}
+.line .ttl{font-size:15px;font-weight:700;display:block}
+.line .sub{font-size:13px;color:var(--dim);display:block;margin-top:1px}
+.line .amt{flex:0 0 auto;font-weight:700;font-size:15px;font-family:var(--fNum)}
+.line .x{flex:0 0 auto;background:none;border:0;color:var(--dim);font:inherit;font-size:20px;cursor:pointer;padding:0 4px;line-height:1;min-width:32px;min-height:32px}
+.tag{display:inline-block;width:9px;height:9px;border-radius:3px;margin-top:7px;flex:0 0 auto}
+.empty{border:1.5px dashed var(--line2);border-radius:var(--rSm);padding:22px 16px;text-align:center;color:var(--dim);font-size:14px}
+
+.cash{background:var(--surf);border:var(--cardBd) solid rgba(127,127,127,.10);border-radius:var(--r);padding:var(--pad)}
+:root[data-skin="ledger"] .cash{border-color:var(--line)}
+.cash label{display:block;color:var(--dim);font-size:14px;margin-bottom:8px;font-weight:700}
+.cash .wrap{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--line2);padding-bottom:7px}
+.cash .wrap:focus-within{border-color:var(--brand)}
+.cash .cur{color:var(--dim);font-size:17px;font-weight:700}
+.cash input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--tx);font-family:var(--fNum);font-size:31px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;padding:0}
+
+.msg{border-radius:var(--rSm);background:var(--surf2);padding:12px 14px;color:var(--tx2);font-size:14px;line-height:1.45}
+.msg b{color:var(--tx)}
+.msg.ok{background:var(--moneyBg);color:var(--money)} .msg.ok b{color:var(--money)}
+.msg.no{background:var(--alarmBg);color:var(--alarm)} .msg.no b{color:var(--alarm)}
+.msg.hm{background:var(--warmBg);color:var(--warm)} .msg.hm b{color:var(--warm)}
+.msg .two{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.msg .two button{min-height:38px;padding:0 13px;border-radius:var(--rPill);border:0;background:currentColor;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.msg .two button span{color:var(--bg)}
+.msg .two button.s{background:transparent;border:1.5px solid currentColor}
+.msg .two button.s span{color:inherit}
+
+/* date strip, as in Personal Evaluation: swipe left for older days */
+.strip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 10px;padding:2px 16px 6px;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip .calb{flex:0 0 46px;min-height:72px;border-radius:var(--rSm);border:1.5px dashed var(--line2);background:transparent;color:var(--dim);display:grid;place-items:center;scroll-snap-align:start;position:relative;overflow:hidden;cursor:pointer}
+.strip .calb input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.day{flex:0 0 52px;min-height:72px;padding:7px 2px;border-radius:var(--rSm);background:var(--surf);border:1.5px solid rgba(127,127,127,.10);display:flex;flex-direction:column;align-items:center;gap:3px;
+  font:inherit;font-size:11.5px;color:var(--dim);font-weight:700;scroll-snap-align:start;cursor:pointer}
+:root[data-skin="ledger"] .day{border-color:var(--line)}
+.day b{font-size:16px;color:var(--tx);line-height:1.1;font-family:var(--fNum)}
+.day i{font-style:normal;font-size:10.5px;font-weight:800;min-height:14px}
+.day.ok i{color:var(--money)}.day.miss i{color:var(--warm)}.day.shut i{color:var(--dim)}
+.day.miss{border-color:color-mix(in srgb,var(--warm) 45%,transparent)}
+.day.on{background:var(--brand);border-color:var(--brand);color:var(--onKey)}
+.day.on b,.day.on i{color:var(--onKey)}
+.daybar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--rSm);margin:0 0 10px;font-size:13.5px;font-weight:700}
+.daybar.past{background:var(--warmBg);color:var(--warm)}
+.daybar.saved{background:var(--moneyBg);color:var(--money)}
+.daybar.today{background:var(--tint);color:var(--brand)}
+.daybar.shut{background:var(--surf2);color:var(--dim)}
+.daybar span{flex:1}
+.daybar button{min-height:34px;padding:0 12px;border-radius:var(--rPill);border:0;background:var(--surf);color:var(--tx);font:inherit;font-weight:800;font-size:12.5px;cursor:pointer}
+.who{font-size:12.5px;color:var(--dim)}.you{color:var(--brand);font-weight:800}
+.ripple{border:1.5px dashed var(--line2);border-radius:var(--rSm);padding:12px 14px;margin:10px 0;font-size:13.5px;color:var(--tx2)}
+.ripple b{color:var(--tx)}
+
+/* home tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+.qt{display:flex;flex-direction:column;gap:2px;min-height:86px;padding:13px;border-radius:var(--r);background:var(--surf);border:var(--cardBd) solid rgba(127,127,127,.08);color:var(--tx);text-align:left;font:inherit;cursor:pointer}
+:root[data-skin="ledger"] .qt{border-color:var(--line)}
+.qt .l{font-size:12.5px;color:var(--dim);font-weight:700}.qt .v{font-size:21px;font-weight:800;line-height:1.15;font-family:var(--fNum)}
+.qt small{font-size:11.5px;color:var(--dim)}
+
+/* graph */
+.gbar{display:flex;align-items:flex-end;gap:4px;height:130px;padding:6px 0 0;border-bottom:1px solid var(--line)}
+.gbar div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.gbar i{display:block;width:100%;border-radius:5px 5px 0 0;background:var(--brand);min-height:3px}
+.gbar i.miss{background:var(--surf3)}
+.gx{display:flex;gap:4px;font-size:10px;color:var(--dim);font-weight:700;margin-top:4px}.gx span{flex:1;text-align:center;overflow:hidden;white-space:nowrap}
+.hb{display:grid;grid-template-columns:84px minmax(0,1fr) 78px;gap:8px;align-items:center;font-size:13.5px;margin:8px 0}
+.hb i{display:block;height:9px;border-radius:999px;background:var(--surf3);overflow:hidden}.hb i i{height:9px;background:var(--brand);border-radius:999px}
+.hb b{text-align:right;font-family:var(--fNum)}
+.cb{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px}
+.cb:first-child{border-top:0}.cb b{font-family:var(--fNum);font-weight:700}
+.cb.tot{border-top:2px solid var(--tx);font-weight:800;font-size:15.5px}
+
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:none;align-items:flex-end;justify-content:center}
+.scrim.on{display:flex}
+.sheet{width:100%;max-width:480px;max-height:88dvh;overflow-y:auto;background:var(--bg);border-radius:var(--rBig) var(--rBig) 0 0;border-top:1px solid var(--line);
+  padding:8px 18px calc(24px + env(safe-area-inset-bottom));animation:rise .2s cubic-bezier(.2,.8,.3,1)}
+@keyframes rise{from{transform:translateY(20px);opacity:.5}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line2);margin:6px auto 14px}
+.sheet h2{margin:0 0 3px;font-size:19px;font-weight:800;letter-spacing:-.01em}
+.sheet .sub{margin:0 0 15px;color:var(--dim);font-size:14px}
+.pick{display:block;width:100%;background:var(--surf);border:var(--cardBd) solid rgba(127,127,127,.10);border-radius:var(--rSm);padding:14px;margin-bottom:6px;text-align:left;font:inherit;color:var(--tx);cursor:pointer}
+:root[data-skin="ledger"] .pick{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.pick b{display:block;font-size:15.5px;font-weight:700}
+.pick em{display:block;font-style:normal;color:var(--dim);font-size:13.5px;margin-top:2px}
+.spin{display:flex;align-items:center;gap:12px;margin:18px 0 6px}
+.spin button{width:64px;height:64px;border-radius:var(--r);border:1.5px solid var(--line2);background:var(--surf);color:var(--tx);font:inherit;font-size:27px;cursor:pointer;flex:0 0 auto}
+.spin button:active{background:var(--surf2)}
+.spin .val{flex:1;text-align:center;font-family:var(--fNum);font-size:48px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.worth{text-align:center;color:var(--dim);font-size:14.5px;margin:0 0 17px}
+.worth b{color:var(--tx);font-weight:700}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--surf2);border-radius:var(--rPill);padding:4px;margin-bottom:14px}
+.seg button{min-height:42px;padding:0 6px;border-radius:var(--rPill);border:0;background:transparent;color:var(--tx2);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--brand);color:var(--onKey)}
+.pin{letter-spacing:.5em;text-align:center;font-family:var(--fNum);font-size:26px;font-weight:800}
+
+/* the floating bar at the bottom, as in Ahavah */
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(464px,calc(100% - 16px));display:flex;gap:2px;padding:5px;border-radius:999px;z-index:30;
+  background:var(--nav);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(255,255,255,.10);box-shadow:0 8px 28px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.06)}
+:root[data-theme="light"] .tabbar{border-color:rgba(0,0,0,.08);box-shadow:0 8px 24px rgba(0,0,0,.14)}
+:root[data-skin="ledger"] .tabbar{border-radius:8px}
+.tabbar button{flex:1 1 0;min-height:56px;border-radius:999px;border:0;background:transparent;color:var(--tx);font:inherit;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;cursor:pointer}
+:root[data-skin="ledger"] .tabbar button{border-radius:6px}
+.tabbar button.on{background:rgba(0,0,0,.40);color:var(--brand);font-weight:800}
+:root[data-theme="light"] .tabbar button.on{background:color-mix(in srgb,var(--brand) 13%,transparent)}
+.tabbar.hide{display:none}
+.side-only{display:none}
+
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:60}
+#busy div{background:var(--surf);color:var(--tx);padding:18px 26px;border-radius:var(--r);font-weight:800}
+#err{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:70;background:var(--alarm);color:#fff;padding:12px 16px;border-radius:14px;display:none;font-size:14.5px;font-weight:700}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:70;background:var(--tx);color:var(--bg);padding:12px 16px;border-radius:14px;display:none;font-size:14px;font-weight:700;max-width:440px;width:calc(100% - 32px)}
+
+/* ---------- LAPTOP: from 900px wide. Nothing here touches the phone. ---------- */
+@media (min-width:900px){
+  body{background-image:radial-gradient(900px 300px at 60% -140px,var(--glow),transparent 70%)}
+  #shell{max-width:1240px;padding-left:250px}
+  .bar{padding:18px 28px 10px}
+  .bar h1{font-size:24px}
+  main{padding:4px 28px 60px}
+  footer{padding:0 28px 40px;text-align:left}
+  .tabbar{left:16px;top:16px;bottom:16px;transform:none;width:218px;flex-direction:column;justify-content:flex-start;gap:4px;padding:14px 10px;border-radius:var(--rBig)}
+  .tabbar button{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;font-size:14.5px;border-radius:14px}
+  .tabbar .side-only{display:flex}
+  .tabbar .brandrow{display:flex;align-items:center;gap:10px;padding:2px 8px 14px;font-weight:800;font-size:15px;line-height:1.15}
+  .tabbar .brandrow small{display:block;font-size:12px;color:var(--dim);font-weight:600}
+  .scrim{align-items:center}
+  .sheet{max-width:520px;border-radius:var(--rBig);border:1px solid var(--line)}
+  .tally{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .eg{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+  .eg-side{position:sticky;top:86px}
+  .hg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+  .strip{margin:0 0 12px;padding:2px 0 6px}
+  #toast{bottom:24px}
+  .cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+}
+</style>
+</head>
+<body>
+<div id="shell">
+  <div id="err" role="alert"></div>
+  <div class="bar">
+    <button class="icon" id="back" style="display:none" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <span class="logo" id="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg></span>
+    <div style="flex:1;min-width:0"><h1 id="hT">Opening your book&hellip;</h1><span class="when" id="hW"></span></div>
+    <button class="icon" data-a="refresh" title="Refresh" aria-label="Refresh"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+  </div>
+  <main id="view"></main>
+  <footer id="foot"></footer>
+</div>
+<nav class="tabbar hide" id="tabbar" aria-label="Main"></nav>
+<div class="scrim" id="scrim" data-a="scrim"><div class="sheet" id="sheet"></div></div>
+<div id="busy"><div id="busyT">Saving&hellip;</div></div>
+<div id="toast" role="status"></div>
+<script>if (!window.__IN_GAS) document.write('<script src="config.js"><\/script>');</script>
+<script>
+/* SHIM. Inside Apps Script the page talks to the server with google.script.run. On GitHub that does not exist,
+   so this small piece stands in for it: each call goes to your Apps Script link (in config.js) as a POST,
+   and the answer comes back the same way. The rest of the app does not know the difference.
+   Every call stops after 60 seconds with a clear message, so nothing waits for ever. */
+(function () {
+  if (window.__IN_GAS && window.google && google.script && google.script.run) return;
+  var C = window.APP_CONFIG || {};
+  var LIMIT = C.CALL_TIMEOUT_MS || 60000;
+  function fail(cb, msg) { if (cb) cb(new Error(msg)); }
+  function call(fn, args, ok, bad) {
+    if (!C.EXEC_URL || /PASTE|YOUR_/i.test(C.EXEC_URL)) { setTimeout(function () { fail(bad, 'The app link is not set. Put your Apps Script /exec link in config.js.'); }, 0); return; }
+    var done = false, ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () {
+      if (done) return; done = true; try { if (ctl) ctl.abort(); } catch (e) { }
+      fail(bad, 'This took too long (over ' + Math.round(LIMIT / 1000) + ' seconds). Check your signal and try again.');
+    }, LIMIT);
+    fetch(C.EXEC_URL, { method: 'POST', redirect: 'follow', cache: 'no-store', credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }), signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      if (!r.ok) throw { server: 'The shop server answered with an error (' + r.status + '). Try again in a minute.' };
+      return r.text();
+    }).then(function (txt) {
+      if (done) return;
+      var j; try { j = JSON.parse(txt); } catch (e) { throw { server: 'The shop server sent an unexpected answer. Check the link in config.js and that the app is deployed for "Anyone".' }; }
+      done = true; clearTimeout(timer);
+      if (j && j.__err != null) fail(bad, String(j.__err)); else if (ok) ok(j ? j.ok : null);
+    }).catch(function (e) {
+      if (done) return; done = true; clearTimeout(timer);
+      fail(bad, e && e.server ? e.server : 'Could not reach the shop server. Check your signal and try again.');
+    });
+  }
+  function runner(ok, bad) {
+    return new Proxy({}, { get: function (_, k) {
+      if (k === 'withSuccessHandler') return function (f) { return runner(f, bad); };
+      if (k === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      if (typeof k !== 'string') return undefined;
+      return function () { call(k, Array.prototype.slice.call(arguments), ok, bad); };
+    } });
+  }
+  function getLocation(cb) {
+    var p = {}; new URLSearchParams(location.search).forEach(function (v, k) { if (!(k in p)) p[k] = v; });
+    cb({ hash: location.hash.replace(/^#/, ''), parameter: p, parameters: {} });
+  }
+  window.google = window.google || {};
+  window.google.script = { run: runner(null, null), url: { getLocation: getLocation }, host: { close: function () { }, setHeight: function () { } } };
+})();
+</script>
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+var S={screen:'home',shopName:'My shop',items:[],bills:[],kinds:[],stock:{},days:[],spend:[],
+  sheetUrl:'',entry:null,day:null,guideId:null,editItem:null,stockDraft:null,spendDraft:null,
+  dashMonth:null,monthStats:null,statsFor:null,q:'',draft:null,ranId:null,ranLeft:0,
+  planner:{brandId:'',piece:'',bulk:'',bags:'',expenses:'',capital:''},
+  budget:{volume:'',fridgeShare:'',expenses:''},
+  summary:{sumCash:0,sumBooked:0,sumStock:0,lastDate:'',lastProfit:0,nights:0,months:{},dates:[]},
+  today:null,restLoaded:false,daysLoaded:false,ready:false,
+  token:'',user:null,cash:[],cashStart:0,closedDays:[],fix:null,changes:[],people:[],backup:null,pushCfg:null,
+  salesMode:'day',daySales:{},cbMonth:null,repMonth:null,repYear:null,repLink:null,cashDraft:null,personDraft:null,loginName:'',loginPin:''};
+
+var CATS=[{k:'sachet',l:'Sachet water'},{k:'bottled',l:'Bottled water'},{k:'drink',l:'Drinks'}];
+var UNITS=['Bag','Pack','Carton','Crate','Box'];
+var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var SKINS=[{k:'night',l:'Night Shop'},{k:'ledger',l:'Ledger'}];
+var TOP=6, STALE=14;
+
+var DEEDS={
+ sold:    {label:'Sold',      hint:'Whole bags or packs out the door',     col:'money'},
+ opened:  {label:'Opened',    hint:'Off the shelf, into the fridge',       col:'cold'},
+ ranout:  {label:'Ran out',   hint:'The fridge emptied, so book the money',col:'money'},
+ given:   {label:'Given out', hint:'Free to someone, or into the house',   col:'warm'},
+ delivery:{label:'Delivery',  hint:'New stock came in from the supplier',  col:'cold'}
+};
+
+var GUIDE=[
+ {id:'anyday',t:'Filing or changing any day',b:[
+  'The row of days at the top of Close the day scrolls left and right. A tick means the day is saved, a dot means nobody filed it, a dash means the shop was closed.',
+  'Tap any day. A day nobody filed opens empty. A saved day opens with what was saved, ready to change. The calendar button at the left end jumps further back.',
+  'Anything you change shows the old number crossed out until you save.',
+  'When you save an earlier day, every day after it is worked out again in date order, so the shelf, the fridge, profit and the cash check all stay right.',
+  'A day keeps the prices that were real that day, even if you change a price later.',
+  'Every change is kept under More, Changes, with who made it. A changed day can be put back as it was.']},
+ {id:'cashbook',t:'Taking money out of the shop',b:[
+  'Money, then Take money out, for every cedi that leaves the shop’s cash: for the house, for a shop expense, or something else.',
+  'Money for the house is kept apart from shop expenses, so the shop’s profit stays true and you still see what the house took.',
+  'A shop expense chosen here goes under Expenses, the same as adding it there.',
+  'Deliveries count as stock bought by themselves, from Close the day. Do not take money out for them again.',
+  'Put money in is for cash someone adds to the shop, or stock paid for from someone’s own pocket.',
+  'Money left in the shop is the cash counted from sales, less stock bought, expenses and money taken out, plus money put in.']},
+ {id:'balance',t:'Fixing a balance',b:[
+  'More, then Fix a balance, when the app’s count is out of step with what is really on the shelf or in the fridge.',
+  'Pick the day. Right now means after everything filed today. At the start of the day means before anything that day was sold.',
+  'No sale, no money and no profit change. The days after it move by the same amount, and your reason is kept.',
+  'If something was sold and recorded wrong, fix the day itself instead: tap the day on the strip.']},
+ {id:'night',t:'What to do every night',b:[
+  'At closing time one person sits down with the phone and taps Close the day.',
+  'Tap a brand once for every bag or pack that was sold. Tap it twice for two.',
+  'If something ran out in the fridge, the app asks you about it. You just confirm.',
+  'Count the cash, type it in, save. Under a minute on a normal night.']},
+ {id:'fridge',t:'Opened and Ran out',b:[
+  'When you carry a bag from the shelf to the fridge, that is Opened. The app takes the bag off your shelf but books no money, because nobody has paid yet.',
+  'Those pieces sit in the fridge as an open batch. You sell them over the next few days and the cash builds up in your hand.',
+  'When the last one goes you tap Ran out. Only then does the app count every piece as sold and add up the money.',
+  'So the profit from a bag lands on the day it finishes, not spread over the days it was selling. Over a month it comes to the same thing.',
+  'You never count pieces. The app knows how many are in a bag because you told it once.']},
+ {id:'prompt',t:'Why the app asks about the fridge',b:[
+  'The app knows which brands have stock open in the fridge and how long they have been open.',
+  'So on the Close the day screen it names them and asks: did any of these finish?',
+  'You tap the one that ran out instead of hunting for it in a list.',
+  'That is the app remembering for you. You only ever confirm or ignore.']},
+ {id:'delivery',t:'Delivery',b:[
+  'You bought stock from the supplier. Open Close the day, tap Delivery, pick the brand, and type how many bags or packs came in. That is the whole job.',
+  'You do not type what you paid. The app already knows what one bag costs you, so it works the money out itself.',
+  'Three things happen: the shelf count goes up, the month shows it under Put into stock, and your keep-back money drops because the shelf is fuller.',
+  'Never record a delivery under Fix a balance. The count would look right but the app would never learn what you paid, so your profit and your keep-back money would both be wrong.',
+  'If the price from the supplier has changed, update the brand first under Brands and prices, then log the delivery.']},
+ {id:'given',t:'Given out',b:[
+  'Yes: anything you take from the shop into your own house goes here, under Into the house.',
+  'Free to a customer goes here too, under Free to someone.',
+  'Log it the day it happens. It is never a sale and it never comes off your profit.',
+  'It is priced at what you paid for it, because that is the money that actually left you.',
+  'How the shop is doing shows the house and the free handouts separately.']},
+ {id:'exp',t:'Expenses',b:[
+  'Expenses are real money you paid out for the shop: a taxi to the depot, the electricity bill, a repair.',
+  'That is different from Given out, which is stock leaving, not cash.',
+  'Add them the day they happen under Expenses on the front screen.',
+  'You choose your own expense types. More, then Expense types, lets you add or remove them.']},
+ {id:'budget',t:'The Budget screen',b:[
+  'Money, then Budget. It takes the whole shop, not one brand, and works out a month.',
+  'Three numbers drive it: whether you would sell more or less than now, how much goes through the fridge, and what your expenses are.',
+  'Everything starts from what really happened this month, so the first thing you see is your actual shop, not a guess.',
+  'It tells you what you would be left with, how much money is tied up in stock, and what percentage that is a month. That is the honest answer to whether the shop is worth running.',
+  'It also shows which brands carry the shop and which are losing you money at their current price.',
+  'Nothing on that screen is ever saved. Change what you like.']},
+ {id:'planner',t:'Working out a price',b:[
+  'Money, then Budget, then Try a price on one brand. Pick a brand and it shows what one bag costs you and what one piece costs you.',
+  'Type a price you are thinking of and every figure below moves with it. Nothing is saved until you tap Use these prices.',
+  'It also tells you something easy to miss: whether a bag earns more sold whole or split into the fridge.',
+  'Lower down you can work out a whole month. Put in how many bags you would sell and what your expenses are, and it shows what you would be left with either way.',
+  'The last card is the one to watch: how many bags you must sell just to cover your expenses. Below that number the shop is losing money on that brand.']},
+ {id:'cash',t:'The cash check',b:[
+  'The app does not ask whether tonight was exact. It asks whether the cash is still where it should be.',
+  'It adds up every cedi you have counted and every cedi it has booked, then shows the gap.',
+  'Cash running ahead is normal: you are holding money for pieces sold out of an open bag.',
+  'The app knows the most that gap can honestly be, which is the shop value of everything open in the fridge.',
+  'Below zero means money is missing. Above the ceiling means more cash than could exist, so check a price.',
+  'When the fridge is empty the gap must be exactly zero. That is the hard check.']},
+ {id:'look',t:'Changing how it looks',b:[
+  'More, then Look. Two designs, Night Shop and Ledger, and dark, light or follow the phone.',
+  'The choice is kept on each phone, so you and the people helping you can each pick your own.',
+  'Night Shop is the calmest and is the one a new phone opens on, in dark. Ledger is the most compact, like an account book.']},
+ {id:'safe',t:'Backups, reports and sign-in',b:[
+  'Each person signs in once on their phone with their name and a 4-number PIN. The owner adds people under More, People.',
+  'A copy of the whole Sheet goes into your Google Drive every week. More, Backup has Back up now for before a big change.',
+  'More, Monthly and yearly report makes a PDF of everything for a month or a year.',
+  'Phone alerts: More, Phone alerts, in the app opened from its GitHub link. The owner sets the time for the close-the-day reminder there.']},
+ {id:'price',t:'Changing a price',b:[
+  'Change a price whenever you like. Days already saved never move.',
+  'Every night is written down with the prices that were real that night, so old profit stays true.',
+  'One thing to watch: if a brand has pieces open in the fridge, all of them get booked at the new price when you close that batch off. Close it first if that matters. The app warns you.']},
+ {id:'data',t:'Where your data lives',b:[
+  'Everything is written straight into your own Google Sheet. Nothing is kept anywhere else.',
+  'Open the Sheet any time to read it. The Summary tab adds up each month with formulas, on its own.',
+  'This app is only a face on that Sheet. If it stopped working tomorrow every number would still be there.']}
+];
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+function $(s){return document.querySelector(s);}
+function gh(n){n=Number(n)||0;
+  var s=Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+  return (n<0?'−GH₵ ':'GH₵ ')+s;}
+function todayISO(){var d=new Date();
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
+function pDate(i){if(!i)return'';var p=i.split('-');return (+p[2])+' '+MON[+p[1]-1]+' '+p[0];}
+function mKey(i){return (i||'').slice(0,7);}
+function pMonth(m){if(!m)return'';var p=m.split('-');return MON[+p[1]-1]+' '+p[0];}
+function dayGap(a,b){return Math.round((new Date(b)-new Date(a))/86400000);}
+function uid(){return 'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function cpp(i){return (Number(i.bulkCost)||0)/Math.max(1,Number(i.piecesPerBulk)||1);}
+function active(){return S.items.filter(function(i){return i.active;});}
+function st(id){return S.stock[id]||{bulkUnits:0,fridgeOpen:0,openedOn:''};}
+function item(id){return S.items.filter(function(i){return i.id===id;})[0];}
+
+function busy(on,t){$('#busyT').textContent=t||'Saving…';$('#busy').style.display=on?'flex':'none';}
+function fail(m){var e=$('#err');e.textContent=m;e.style.display='block';
+  setTimeout(function(){e.style.display='none';},6000);}
+function call(fn){
+  var a=Array.prototype.slice.call(arguments,1);
+  if(!NOAUTH[fn]) a.unshift(S.token||'');
+  return new Promise(function(res,rej){
+    if(!window.google||!window.google.script){rej(new Error('Open this through its web app link.'));return;}
+    google.script.run.withSuccessHandler(res).withFailureHandler(function(e){
+      var m=String((e&&e.message)||e||'');
+      if(/SIGN_IN:/.test(m)){signedOut(m.replace(/^.*SIGN_IN:\s*/,''));rej(new Error(m.replace(/^.*SIGN_IN:\s*/,'')));return;}
+      rej(new Error(m.replace(/^Exception:\s*/,'')));
+    })[fn].apply(null,a);
+  });
+}
+
+/* tile order: whatever brings in the most money this month, then by name */
+function sortedBrands(){
+  var r={},s=S.monthStats&&S.monthStats.items;
+  if(s) Object.keys(s).forEach(function(id){r[id]=s[id].revenue||0;});
+  return active().slice().sort(function(a,b){
+    var d=(r[b.id]||0)-(r[a.id]||0);
+    if(d) return d;
+    return a.name.toLowerCase()<b.name.toLowerCase()?-1:1;
+  });
+}
+function plan(){
+  var rows=active().map(function(i){
+    var have=st(i.id).bulkUnits,t=Number(i.targetBulk)||0,u=Math.max(0,t-have);
+    return {id:i.id,name:i.name,unit:i.bulkUnit,targetUnits:t,units:u,cost:u*(Number(i.bulkCost)||0)};
+  });
+  return {rows:rows,short:rows.filter(function(r){return r.units>0;}),
+    noTargets:rows.length>0&&rows.every(function(r){return r.targetUnits===0;}),
+    total:rows.reduce(function(a,r){return a+r.cost;},0)};
+}
+function openValue(map){
+  return active().reduce(function(a,i){
+    var p=map?(map[i.id]||0):st(i.id).fridgeOpen;
+    return a+p*(Number(i.loosePrice)||0);},0);
+}
+/* The all-time totals live in the sheet's Config as a running summary, so
+   opening the app never reads the whole history just to draw one number. */
+function cashPos(xr,xc,dropRev,dropCash,ceil){
+  var e=(S.summary.sumBooked||0)-(dropRev||0)+(xr||0);
+  var g2=(S.summary.sumCash||0)-(dropCash||0)+(xc||0);
+  return {expected:e,counted:g2,gap:g2-e,ceiling:ceil};
+}
+function cashRead(p){
+  if(p.gap<-0.005) return {t:'no',h:'Cash is short by '+gh(-p.gap),
+    b:'Money that should be here is not. This is the one to look into.'};
+  if(p.gap>p.ceiling+0.005) return {t:'hm',h:'Cash is '+gh(p.gap)+' ahead',
+    b:'Only '+gh(p.ceiling)+' can be open in the fridge, so '+gh(p.gap-p.ceiling)+' cannot be explained. Check a price, or a sale that was never logged.'};
+  if(p.ceiling<0.005) return {t:'ok',h:'All square',
+    b:'Nothing open in the fridge and the cash matches to the pesewa.'};
+  return {t:'ok',h:'Cash running '+gh(p.gap)+' ahead',
+    b:'Normal. You are holding money for pieces sold out of open bags. '+gh(p.ceiling)+' is open in the fridge.'};
+}
+function staleBrands(){var t=todayISO();
+  return active().filter(function(i){var s=st(i.id);
+    return s.fridgeOpen>0&&s.openedOn&&dayGap(s.openedOn,t)>=STALE;});}
+function monthsFromDays(){ return S.summary.months||{}; }
+function spendIn(mk){return S.spend.filter(function(s){return mKey(s.date)===mk;})
+  .reduce(function(a,b){return a+(Number(b.amount)||0);},0);}
+
+/* ---------- look ---------- */
+function skin(){try{var s=localStorage.getItem('db_skin');return s==='ledger'?'ledger':'night';}catch(e){return 'night';}}
+function theme(){try{return localStorage.getItem('db_theme')||'dark';}catch(e){return 'dark';}}
+function applyLook(){
+  document.documentElement.setAttribute('data-skin',skin());
+  var t=theme();
+  var dark=t==='dark'||(t==='auto'&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+}
+
+/* ---------- blocks ---------- */
+function kv(l,v,cls,big){return '<div class="k'+(big?' b':'')+'"><dt>'+esc(l)+'</dt><dd class="num '+(cls||'')+'">'+esc(v)+'</dd></div>';}
+function msg(t,h){return '<div class="msg '+(t||'')+'">'+h+'</div>';}
+function fld(l,h,inner){return '<label class="fld"><span class="t">'+esc(l)+'</span>'
+  +(h?'<span class="h">'+esc(h)+'</span>':'')+inner+'</label>';}
+function tin(f,v,ph,mode){return '<input class="inp" type="text" data-f="'+f+'"'
+  +(mode?' inputmode="'+mode+'"':'')+' value="'+esc(v==null?'':v)+'"'
+  +(ph?' placeholder="'+esc(ph)+'"':'')+'>';}
+function dateIn(f,v){return '<input class="inp" type="date" data-f="'+f+'" value="'+esc(v)+'">';}
+function selIn(f,v,opts){return '<select class="inp" data-f="'+f+'">'+opts.map(function(o){
+  return '<option value="'+esc(o.v)+'"'+(String(o.v)===String(v)?' selected':'')+'>'+esc(o.l)+'</option>';}).join('')+'</select>';}
+function heroBox(cap,amount,cls,read){
+  return '<section class="hero"><p class="cap">'+esc(cap)+'</p>'
+   +'<p class="fig num '+(cls||'')+'"><span class="cur">GH₵</span>'+Math.abs(Number(amount)||0).toFixed(2)+'</p>'
+   +(read?'<p class="read">'+read+'</p>':'')+'</section>';
+}
+
+/* ============================================================
+   HOME
+   ============================================================ */
+function vHome(){
+  if(!active().length) return {t:S.shopName,w:pDate(todayISO()),b:
+    msg('hm','<b>Nothing to sell yet.</b> Add your brands first: what a bag costs you, how many pieces are inside, and what you charge.')
+    +'<div class="gap"></div><button class="btn key" data-a="go" data-s="brands">Add my brands</button>'};
+
+  var p=plan(),last=S.summary.lastDate?{date:S.summary.lastDate,profit:S.summary.lastProfit}:null;
+  var pos=cashPos(0,0,0,0,openValue()),r=cashRead(pos);
+  var mk=mKey(todayISO()),ms=monthsFromDays()[mk]||{profit:0};
+  var sl=staleBrands(),t0=todayISO(),doneToday=savedSet()[t0];
+  var cls=r.t==='no'?'bad':(r.t==='hm'?'warn':'good');
+  var miss=missedDays();
+
+  var left='<div>'+stripHTML(t0,'home');
+  if(miss.length) left+=msg('hm','<b>'+miss.length+' day'+(miss.length>1?'s':'')+' not filed</b>'
+     +miss.slice(0,3).map(function(d){return pDay(d);}).join(', ')+(miss.length>3?' and more':'')+' have no report yet.'
+     +'<div class="gap"></div><div style="display:flex;flex-wrap:wrap;gap:6px">'
+     +miss.slice(0,2).map(function(d){return '<button class="btn sm key" style="width:auto;margin:0" data-a="startEntry" data-d="'+d+'">File '+esc(pDay(d))+'</button>';}).join('')
+     +'<button class="btn sm line" style="width:auto;margin:0" data-a="closedDay" data-d="'+miss[0]+'">Shop was closed '+esc(pDay(miss[0]))+'</button></div>')+'<div class="gap"></div>';
+  left+=heroBox('Cash you are holding, over what is booked',pos.gap,cls,esc(r.b))
+   +'<div class="gauge"><i style="flex:'+Math.max(0.1,Math.abs(pos.gap))+';background:var(--'
+   +(r.t==='no'?'alarm':(r.t==='hm'?'warm':'money'))+')"></i>'
+   +'<i style="flex:'+Math.max(0.1,pos.ceiling-Math.max(0,pos.gap))+';background:var(--line)"></i></div>';
+  left+='<button class="btn key" data-a="startEntry" data-d="'+t0+'">'+ICON('close',20)+(doneToday?'Change today, ':'Close the day, ')+esc(pDay(t0))+'</button>';
+  if(doneToday) left+='<div class="gap"></div>'+msg('ok','Today is saved. Tap the button above to change it.');
+  if(sl.length) left+='<div class="gap"></div>'+msg('hm','<b>Open in the fridge over two weeks:</b> '
+    +sl.map(function(i){return esc(i.name);}).join(', ')+'. Close them off and say how many are left.');
+  left+='</div>';
+
+  var cb=cashBook(null),wk=weekSales();
+  var right='<div><div class="tiles" style="margin-top:0">'
+   +'<button class="qt" data-a="go" data-s="money"><span class="l">Money left in the shop</span><span class="v '+(cb.left<0?'bad':'good')+'">'+gh(cb.left)+'</span><small>'+(cb.houseMonth>0?gh(cb.houseMonth)+' taken by the house this month':'after everything taken out')+'</small></button>'
+   +'<button class="qt" data-a="openDash"><span class="l">Profit this month</span><span class="v good">'+gh(ms.profit)+'</span><small>'+(ms.days||0)+' day'+(ms.days===1?'':'s')+' filed</small></button>'
+   +'<button class="qt" data-a="go" data-s="stock"><span class="l">Money to keep back</span><span class="v warn">'+gh(p.total)+'</span><small>'+(p.noTargets?'no targets set yet':(p.short.length?'to refill '+p.short.length+' brand'+(p.short.length>1?'s':''):'every shelf at target'))+'</small></button>'
+   +'<button class="qt" data-a="openSales"><span class="l">Sales this week</span><span class="v">'+gh(wk.now)+'</span><small>'+(wk.prev>0?(wk.now>=wk.prev?'up ':'down ')+Math.abs(Math.round((wk.now-wk.prev)/wk.prev*100))+'% on last week':'last 7 days')+'</small></button>'
+   +'</div>'
+   +'<p class="lede">Look things up</p><div class="nav">'
+   +navRow('openSales','chart','Sales graph','how the business is doing')
+   +navRow('go:money','money','Cash book','money taken out, money left')
+   +navRow('openDash','dash','How the shop is doing','profit, expenses, best sellers')
+   +navRow('go:stock','box','What is in stock','brand by brand')
+   +navRow('openCash','check','The cash check','day by day')
+   +navRow('openBudget','calc','Budget','would the shop make money?')
+   +'</div>'
+   +(last?'<p class="who" style="text-align:center;margin-top:12px">Last saved: '+esc(pDay(last.date))+'</p>':'')
+   +'</div>';
+  return {t:S.shopName,w:pDate(todayISO())+(S.user?' · '+S.user.name:''),b:'<div class="hg">'+left+right+'</div>',
+    f:S.restLoaded?'Everything is saved straight into your own Google Sheet.'
+                  :'Expenses and the cash book are still loading. You can start filing now.'};
+}
+
+/* ============================================================
+   CLOSE THE DAY
+   ============================================================ */
+function gv(id,k){var v=S.entry.vals[id]||{};return Number(v[k])||0;}
+function setv(id,k,n){S.entry.vals[id]=S.entry.vals[id]||{};S.entry.vals[id][k]=Math.max(0,n);}
+
+function priceOf(i){var e=S.entry,p=e&&e.prices&&e.prices[i.id];
+  return p?{bulkCost:p.bulkCost,bulkPrice:p.bulkPrice,loosePrice:p.loosePrice,ppb:p.ppb}:{bulkCost:Number(i.bulkCost)||0,bulkPrice:Number(i.bulkPrice)||0,loosePrice:Number(i.loosePrice)||0,ppb:Math.max(1,Number(i.piecesPerBulk)||1)};}
+function lineFor(i){
+  var e=S.entry,pr=priceOf(i),ppb=pr.ppb,c=pr.bulkCost/ppb;
+  var o=e.open[i.id]||{openBefore:0,openedOn:'',bulkUnits:st(i.id).bulkUnits};
+  var bc=pr.bulkCost,bp=pr.bulkPrice,lp=pr.loosePrice;
+  var givePieces=gv(i.id,'housePieces')+gv(i.id,'freePieces');
+  var giveUnits=gv(i.id,'houseUnits')+gv(i.id,'freeUnits');
+  var openTotal=(Number(o.openBefore)||0)+gv(i.id,'unitsToFridge')*ppb-givePieces;
+  var cl=e.close[i.id],closed=!!cl;
+  var left=closed?(Number(cl.left)||0):0;
+  var piecesSold=closed?(openTotal-left):0;
+  var openAfter=closed?left:openTotal;
+  var revenue=gv(i.id,'bulkSold')*bp+Math.max(0,piecesSold)*lp;
+  var cogs=gv(i.id,'bulkSold')*bc+Math.max(0,piecesSold)*c;
+  var houseCost=gv(i.id,'houseUnits')*bc+gv(i.id,'housePieces')*c;
+  var freeCost=gv(i.id,'freeUnits')*bc+gv(i.id,'freePieces')*c;
+  return {id:i.id,name:i.name,bulkUnit:i.bulkUnit,ppb:ppb,
+    bulkSold:gv(i.id,'bulkSold'),purchased:gv(i.id,'purchased'),unitsToFridge:gv(i.id,'unitsToFridge'),
+    houseUnits:gv(i.id,'houseUnits'),housePieces:gv(i.id,'housePieces'),
+    freeUnits:gv(i.id,'freeUnits'),freePieces:gv(i.id,'freePieces'),
+    giveawayUnits:giveUnits,giveaway:givePieces,houseCost:houseCost,freeCost:freeCost,
+    closedOff:closed,openBefore:Number(o.openBefore)||0,leftInFridge:left,
+    piecesSold:piecesSold,openAfter:openAfter,openTotal:openTotal,
+    openedBefore:o.openedOn||'',openedAfter:openAfter<=0?'':(closed?e.date:(o.openedOn||e.date)),
+    bulkCost:bc,loosePrice:lp,bulkPrice:bp,revenue:revenue,cogs:cogs,profit:revenue-cogs,
+    bulkProfit:gv(i.id,'bulkSold')*(bp-bc),looseProfit:Math.max(0,piecesSold)*(lp-c),
+    giveawayCost:houseCost+freeCost,giveawayRetail:giveUnits*bp+givePieces*lp,
+    bulkAfter:(Number(o.bulkUnits)||0)+gv(i.id,'purchased')-gv(i.id,'bulkSold')-gv(i.id,'unitsToFridge')-giveUnits,
+    entered:!!(gv(i.id,'bulkSold')||gv(i.id,'purchased')||gv(i.id,'unitsToFridge')||giveUnits||givePieces||closed),
+    touched:!!(gv(i.id,'bulkSold')||gv(i.id,'purchased')||gv(i.id,'unitsToFridge')||giveUnits||givePieces||closed||(Number(o.openBefore)||0))};
+}
+function allLines(){return active().map(lineFor);}
+function totals(ls){
+  var t={revenue:0,cogs:0,profit:0,bulkProfit:0,looseProfit:0,giveawayCost:0,giveawayRetail:0,houseCost:0,freeCost:0};
+  ls.forEach(function(l){for(var k in t)t[k]+=l[k];});
+  return t;
+}
+function ov(id,k){var o=S.entry&&S.entry.orig;if(!o)return null;return Number(((o.vals||{})[id]||{})[k])||0;}
+function tileHTML(i){
+  var n=gv(i.id,'bulkSold'),u=esc(i.bulkUnit.toLowerCase()),was=ov(i.id,'bulkSold');
+  var o=(S.entry&&S.entry.open[i.id])||{bulkUnits:st(i.id).bulkUnits};
+  var wasTag=(was!==null&&was!==n)?'<span class="was">'+was+'</span>':'';
+  /* A div, not a button. A button inside a button is invalid HTML and the
+     browser may pull the inner one out of the tile, which broke the minus. */
+  return '<div class="tile '+(n?'has':'')+'" role="button" tabindex="0" data-brand="'+esc(i.id)+'" data-a="bump" data-id="'+esc(i.id)+'" data-d="1">'
+   +'<span class="less" role="button" tabindex="0" data-a="bump" data-id="'+esc(i.id)+'" data-d="-1">\u2212</span>'
+   +'<span class="nm">'+esc(i.name)+'</span>'
+   +(n?'<span class="ct num">'+n+'<small>'+u+(n>1?'s':'')+'</small>'+wasTag+'</span>'
+      :'<span class="zero">'+(wasTag?'was '+was+' · ':'')+(Number(o.bulkUnits)||0)+' '+u+'s on the shelf</span>')+'</div>';
+}
+
+function eventRows(l){
+  var out='',u=esc(l.bulkUnit.toLowerCase()),it=item(l.id),pr=priceOf(it||{});
+  var cp=pr.bulkCost/Math.max(1,pr.ppb);
+  function was(k){var w=ov(l.id,k);return (w!==null&&w!==l[k])?' <span class="was">'+w+'</span>':'';}
+  function add(deed,sub,amt,cls,undo){
+    var d=DEEDS[deed];
+    out+='<div class="line"><i class="tag" style="background:var(--'+d.col+')"></i>'
+     +'<span class="bod"><span class="ttl">'+esc(l.name)+' · '+d.label.toLowerCase()+'</span>'
+     +'<span class="sub">'+sub+'</span></span>'
+     +(amt?'<span class="amt '+(cls||'')+'">'+amt+'</span>':'')
+     +'<button class="x" data-a="undo" data-id="'+esc(l.id)+'" data-u="'+undo+'" aria-label="Take this out">×</button></div>';
+  }
+  if(l.unitsToFridge) add('opened',l.unitsToFridge+' '+u+(l.unitsToFridge>1?'s':'')+was('unitsToFridge')+' → '+(l.unitsToFridge*l.ppb)+' pieces','','','unitsToFridge');
+  if(l.purchased) add('delivery',l.purchased+' '+u+(l.purchased>1?'s':'')+was('purchased'),'−'+gh(l.purchased*l.bulkCost),'warn','purchased');
+  if(l.houseUnits) add('given',l.houseUnits+' '+u+(l.houseUnits>1?'s':'')+was('houseUnits')+' into the house','−'+gh(l.houseUnits*l.bulkCost),'warn','houseUnits');
+  if(l.housePieces) add('given',l.housePieces+' piece'+(l.housePieces>1?'s':'')+was('housePieces')+' into the house','−'+gh(l.housePieces*cp),'warn','housePieces');
+  if(l.freeUnits) add('given',l.freeUnits+' '+u+(l.freeUnits>1?'s':'')+was('freeUnits')+' free to someone','−'+gh(l.freeUnits*l.bulkCost),'warn','freeUnits');
+  if(l.freePieces) add('given',l.freePieces+' piece'+(l.freePieces>1?'s':'')+was('freePieces')+' free to someone','−'+gh(l.freePieces*cp),'warn','freePieces');
+  if(l.closedOff) add('ranout',l.piecesSold+' pieces booked as sold'+(l.leftInFridge?', '+l.leftInFridge+' left':''),
+    gh(Math.max(0,l.piecesSold)*l.loosePrice),'good','close');
+  return out;
+}
+
+/* Redrawing every tile on every tap is what made the screen feel heavy
+   with a long brand list. Only the tile that changed is rewritten. */
+function touchTile(id){
+  var i=item(id);if(!i)return;
+  var host=document.querySelector('[data-brand="'+id+'"]');
+  if(!host){render();return;}
+  host.outerHTML=tileHTML(i);
+  var L=allLines(),t=totals(L);
+  var a=$('#tBooked'),b2=$('#tProfit'),c=$('#tGiven');
+  if(a)a.textContent=gh(t.revenue);
+  if(b2)b2.textContent=gh(t.profit);
+  if(c)c.textContent=gh(t.giveawayCost);
+}
+
+function vEntry(){
+  var e=S.entry,L=allLines(),t0=todayISO();
+  var all=sortedBrands(),q=S.q.toLowerCase().trim();
+  var hit=function(b){return !q||b.name.toLowerCase().indexOf(q)>=0;};
+  var top=all.slice(0,TOP).filter(hit),rest=all.slice(TOP).filter(hit);
+  var prompts=L.filter(function(l){return l.openTotal>0&&!l.closedOff;});
+  var others=L.filter(function(l){return l.purchased||l.unitsToFridge||l.giveawayUnits||l.giveaway||l.closedOff;});
+  var t=totals(L);
+  var bad=L.filter(function(l){return l.openTotal<0||(l.closedOff&&l.piecesSold<0);});
+  var closedNow=(S.closedDays||[]).indexOf(e.date)>=0;
+  var ago=dayGap(e.date,t0),dirty=entryDirty();
+
+  var b=stripHTML(e.date,'entry');
+  if(e.existing) b+='<div class="daybar saved">'+ICON('fix',18)+'<span>'+esc(pDay(e.date))+(e.savedBy?', saved by '+whoHTML(e.savedBy):'')+'. Change anything.</span></div>';
+  else if(closedNow) b+='<div class="daybar shut"><span>'+esc(pDay(e.date))+': the shop was closed. Tap a brand to file it after all.</span><button data-a="openDayAgain" data-d="'+e.date+'">Undo</button></div>';
+  else if(e.date===t0) b+='<div class="daybar today">'+ICON('close',18)+'<span>Filing today, '+esc(pDay(e.date))+'</span></div>';
+  else b+='<div class="daybar past">'+ICON('cal',18)+'<span>You are filing '+esc(pDay(e.date))+', '+ago+' day'+(ago>1?'s':'')+' ago</span>'
+     +(entryEmpty()?'<button data-a="closedDay" data-d="'+e.date+'">Shop was closed</button>':'')+'</div>';
+
+  var main='<p class="lede" style="margin-top:4px">What sold'+(e.date===t0?' today':'')+'</p>'
+   +'<input class="inp" data-a="find" placeholder="Find a brand…" value="'+esc(S.q)+'" style="margin-bottom:9px">'
+   +'<div class="tally">'+top.map(tileHTML).join('')+'</div>'
+   +(rest.length?'<span class="rank">The rest, slowest last</span><div class="tally">'+rest.map(tileHTML).join('')+'</div>':'');
+
+  if(prompts.length){
+    main+='<p class="lede">Did any of these finish in the fridge?</p>';
+    prompts.forEach(function(l){
+      var d=l.openedBefore?dayGap(l.openedBefore,e.date):0;
+      main+='<button class="btn line sm" style="justify-content:flex-start;margin-bottom:6px" data-a="ranout" data-id="'+esc(l.id)+'">'
+       +esc(l.name)+' — '+l.openTotal+' left'+(l.openedBefore?', open '+d+' day'+(d===1?'':'s'):'')+'</button>';
+    });
+  }
+
+  main+='<p class="lede">Anything else</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:10px">'
+   +'<button class="btn line sm" style="margin:0" data-a="sheet" data-deed="opened">Opened</button>'
+   +'<button class="btn line sm" style="margin:0" data-a="sheet" data-deed="given">Given out</button>'
+   +'<button class="btn line sm" style="margin:0" data-a="sheet" data-deed="delivery">Delivery</button></div>'
+   +(others.length?others.map(eventRows).join('')
+     :'<div class="empty">Deliveries, giveaways and anything that ran out show up here.</div>');
+
+  if(bad.length) main+='<div class="gap"></div>'+msg('no','<b>These do not add up</b>'
+    +bad.map(function(l){
+      if(l.openTotal<0) return '<div>'+esc(l.name)+': you have given out more pieces than were ever open in the fridge.</div>';
+      return '<div>'+esc(l.name)+': only '+l.openTotal+' were open, but you say '+l.leftInFridge+' are still there.</div>';
+    }).join(''));
+
+  var oc=e.orig?String(Number(e.orig.cash)||0):null,cashWas=(oc!==null&&(Number(e.cash)||0)!==Number(oc))?'<span class="was">'+gh(oc)+'</span>':'';
+  var side='<p class="lede" style="margin-top:4px">The money</p><div class="cash">'
+   +'<label>Count the cash and type it in'+cashWas+'</label>'
+   +'<div class="wrap"><span class="cur">GH₵</span>'
+   +'<input class="num" type="text" inputmode="decimal" data-f="entry.cash" value="'+esc(e.cash)+'" placeholder="0.00" aria-label="Cash counted"></div>'
+   +'<div class="rule"></div><dl>'
+   +'<div class="k"><dt>Booked</dt><dd class="num" id="tBooked">'+gh(t.revenue)+'</dd></div>'
+   +'<div class="k"><dt>Profit</dt><dd class="num good" id="tProfit">'+gh(t.profit)+'</dd></div>'
+   +'<div class="k"><dt>Given out, at cost</dt><dd class="num warn" id="tGiven">'+gh(t.giveawayCost)+'</dd></div>'
+   +'</dl></div>'
+   +(e.later>0?'<div class="ripple"><b>Saving also updates '+e.later+' later day'+(e.later>1?'s':'')+'.</b> Shelf, fridge and profit from '+esc(pDay(e.date))+' to today are worked out again.</div>':'<div class="gap"></div>')
+   +'<button class="btn key" data-a="saveDay"'+(bad.length?' disabled':'')+'>'+(e.existing?'Save changes to ':'Save ')+esc(pDay(e.date))+'</button>'
+   +(e.existing&&dirty?'<button class="btn line" data-a="openDayAgain" data-d="'+e.date+'">Put it back as it was</button>':'');
+
+  return {t:'Close the day',w:pDate(e.date),back:'home',b:b+'<div class="eg"><div class="eg-main">'+main+'</div><div class="eg-side">'+side+'</div></div>',
+    f:'Tap a brand once for every bag sold. Leave the rest alone.'};
+}
+
+/* ============================================================
+   SAVED
+   ============================================================ */
+function vSaved(){
+  var d=S.day,t=d.totals,p=plan();
+  var pos=cashPos(0,0,0,0,openValue()),r=cashRead(pos);
+  var sp=S.spend.filter(function(s){return s.date===d.date;}).reduce(function(a,b){return a+(Number(b.amount)||0);},0);
+  var closed=(d.lines||[]).filter(function(l){return l.closedOff;});
+  var b=heroBox('Profit, '+pDate(d.date),t.profit,t.profit<0?'bad':'good',
+      sp>0?'You spent '+gh(sp)+' that day, so <b>'+gh(t.profit-sp)+'</b> is what is left from it.'
+          :'Nothing was spent that day, so all of it is left.');
+  if(d.replayed) b+=msg('ok','<b>'+d.replayed+' later day'+(d.replayed>1?'s':'')+' worked out again</b> from this one, so stock and profit stay right.')+'<div class="gap"></div>';
+  if(d.problems&&d.problems.length) b+=msg('hm','<b>Have a look at these later days</b>'+d.problems.map(function(x){
+      return '<div>'+esc(pDay(x.date))+': '+esc(x.name)+' now shows '+esc(x.text)+'.</div>';}).join('')
+      +'<div>Open that day and fix the Ran out count.</div>')+'<div class="gap"></div>';
+  b+='<div class="card"><dl>'
+   + kv('Money booked',gh(t.revenue))
+   + kv('From whole bags',gh(t.bulkProfit),'good')
+   + kv('From the fridge',gh(t.looseProfit),'good')
+   + kv('Cash counted',gh(d.actualCash))
+   +'</dl>'+(d.savedBy?'<p class="who" style="margin:10px 0 0">Saved by '+whoHTML(d.savedBy)+'</p>':'')+'</div><div class="gap"></div>'
+   + msg(r.t,'<b>'+esc(r.h)+'</b><div>'+esc(r.b)+'</div>');
+  if(closed.length) b+='<div class="gap"></div><div class="card"><p class="lede" style="margin:0 0 9px">Closed off that day</p><dl>'
+    +closed.map(function(l){return kv(l.name,l.piecesSold+' pcs');}).join('')+'</dl></div>';
+  if(t.giveawayCost>0) b+='<div class="gap"></div><div class="card"><dl>'
+    + kv('Into the house',gh(t.houseCost),'warn')
+    + kv('Free to people',gh(t.freeCost),'warn')+'</dl></div>';
+  b+='<div class="gap"></div><div class="card"><dl>'+kv('Money to keep back',gh(p.total),'warn',true)+'</dl>'
+   +'<p style="margin:9px 0 0;font-size:13px;color:var(--dim)">'
+   +(p.short.length?p.short.map(function(x){return esc(x.name)+': '+x.units+' '+esc(x.unit.toLowerCase())+(x.units>1?'s':'')+' — '+gh(x.cost);}).join('<br>')
+     :'Everything is at target.')+'</p></div>'
+   +'<div class="gap"></div><button class="btn key" data-a="go" data-s="home">Done</button>'
+   +'<button class="btn line" data-a="startEntry" data-d="'+d.date+'">Change this day</button>';
+  return {t:'Saved',w:pDate(d.date),back:'home',b:b};
+}
+
+/* ============================================================
+   EXPENSES
+   ============================================================ */
+function vSpend(){
+  var mk=mKey(todayISO()),tot=spendIn(mk),byKind={};
+  S.spend.filter(function(s){return mKey(s.date)===mk;}).forEach(function(s){
+    byKind[s.kind]=(byKind[s.kind]||0)+(Number(s.amount)||0);});
+  var recent=S.spend.slice().sort(function(a,b){return a.date<b.date?1:-1;}).slice(0,40);
+  var b=heroBox('Spent in '+pMonth(mk),tot,'warn',
+      'Real money you paid out for the shop. Money the house takes is in the cash book.');
+  if(Object.keys(byKind).length) b+='<div class="card"><dl>'
+    +Object.keys(byKind).sort(function(a,c){return byKind[c]-byKind[a];})
+      .map(function(k){return kv(k,gh(byKind[k]));}).join('')+'</dl></div><div class="gap"></div>';
+  b+='<button class="btn key" data-a="newSpend">Add an expense</button>'
+   +'<p class="lede">Lately</p>'
+   +(recent.length?recent.map(function(s){
+      return '<div class="line"><i class="tag" style="background:var(--warm)"></i>'
+       +'<span class="bod"><span class="ttl">'+esc(s.kind)+'</span><span class="sub">'
+       +pDate(s.date)+(s.note?' · '+esc(s.note):'')+(s.by?' · '+whoHTML(s.by):'')+'</span></span>'
+       +'<span class="amt warn">'+gh(s.amount)+'</span>'
+       +'<button class="x" data-a="delSpend" data-id="'+esc(s.id)+'" aria-label="Remove">×</button></div>';}).join('')
+     :'<div class="empty">Nothing yet. Every taxi to the depot, every repair, every bill goes here the day it happens.</div>');
+  return {t:'Expenses',w:'money you paid out for the shop',back:'money',b:b};
+}
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function bars(d){
+  var max=Math.max.apply(null,d.map(function(x){return Math.max(x.revenue,x.profit);}).concat([1]));
+  var W=300,H=120,slot=W/d.length,bw=Math.min(20,slot/3),s='';
+  d.forEach(function(x,i){
+    var cx=i*slot+slot/2,rh=(x.revenue/max)*H,ph=(Math.max(0,x.profit)/max)*H;
+    s+='<rect x="'+(cx-bw-2)+'" y="'+(H-rh)+'" width="'+bw+'" height="'+rh+'" rx="2" fill="var(--cold)" opacity=".55"></rect>'
+     +'<rect x="'+(cx+2)+'" y="'+(H-ph)+'" width="'+bw+'" height="'+ph+'" rx="2" fill="var(--money)"></rect>'
+     +'<text x="'+cx+'" y="'+(H+15)+'" text-anchor="middle" font-size="11" fill="var(--dim)">'+pMonth(x.key).slice(0,3)+'</text>';
+  });
+  return '<svg viewBox="0 0 '+W+' '+(H+22)+'" style="width:100%;display:block">'+s+'</svg>';
+}
+function vDash(){
+  var ms=monthsFromDays(),keys=Object.keys(ms).sort();
+  var mk=S.dashMonth||mKey(todayISO());
+  var m=ms[mk]||{revenue:0,profit:0,bulkProfit:0,looseProfit:0,giveawayCost:0,houseCost:0,freeCost:0,days:0};
+  var stats=S.monthStats||{items:{},days:0};
+  var invested=Object.keys(stats.items).reduce(function(a,id){return a+(stats.items[id].invested||0);},0);
+  var exp=spendIn(mk),left=m.profit-exp;
+  var bills=S.bills.reduce(function(a,b){return a+(Number(b.monthlyAmount)||0);},0);
+  var prevK=keys.filter(function(k){return k<mk;}).pop(),prev=prevK?ms[prevK]:null;
+  var chg=(prev&&prev.revenue>0)?((m.revenue-prev.revenue)/prev.revenue)*100:null;
+  var trend=keys.slice(-6).map(function(k){return {key:k,revenue:ms[k].revenue,profit:ms[k].profit};});
+
+  var b='';
+  if(keys.length>1) b+=selIn('dashMonth',mk,keys.slice().reverse().map(function(k){return {v:k,l:pMonth(k)};}))+'<div class="gap"></div>';
+  b+=heroBox('Profit, '+pMonth(mk),m.profit,m.profit<0?'bad':'good',
+    'Over '+m.days+' night'+(m.days===1?'':'s')+'. After expenses, <b>'+gh(left)+'</b> is left.');
+  b+='<div class="card"><dl>'
+   + kv('Money in',gh(m.revenue),'',true)
+   + kv('Put into stock',gh(invested),'warn')
+   + kv('Expenses',gh(exp),'warn')
+   + kv('Given out, at cost',gh(m.giveawayCost),'warn')
+   +'<div class="rule"></div>'
+   + kv('Left after expenses',gh(left),left>=0?'good':'bad',true)
+   +'</dl><p style="margin:9px 0 0;font-size:13px;color:var(--dim)">'
+   +(bills>0?'You planned for about '+gh(bills)+' of bills a month.':'No monthly bills set as a yardstick yet.')+'</p></div>';
+  if(left<0) b+='<div class="gap"></div>'+msg('no','This month the shop has not covered what you spent. The gap is '+gh(-left)+'.');
+  if(trend.length>1) b+='<div class="gap"></div><div class="card"><p class="lede" style="margin:0 0 4px">Month by month</p>'
+   +'<p style="margin:0 0 10px;font-size:13px;color:var(--dim)">Pale bar is money in. Solid bar is profit.</p>'+bars(trend)
+   +(chg!==null?'<p class="'+(chg>=0?'good':'bad')+'" style="margin:8px 0 0;font-weight:600">'
+     +(chg>=0?'Up ':'Down ')+Math.abs(chg).toFixed(0)+'% on '+pMonth(prevK)+'</p>':'')+'</div>';
+  b+='<div class="gap"></div><div class="card"><dl>'
+   + kv('Profit from whole bags',gh(m.bulkProfit),'good')
+   + kv('Profit from the fridge',gh(m.looseProfit),'good')
+   +'</dl><p style="margin:9px 0 0;font-size:13px;color:var(--dim)">Fridge profit lands on the night a bag is closed off, not the night each piece sold.</p></div>'
+   +'<p class="lede">Dig in</p><div class="nav">'
+   +'<button data-a="go" data-s="sellers"><span class="g">Best and slowest sellers<em>'+pMonth(mk)+'</em></span></button>'
+   +'<button data-a="go" data-s="given"><span class="g">What giving away costs you</span><span class="val warn">'+gh(m.giveawayCost)+'</span></button>'
+   +'<button data-a="go" data-s="spend"><span class="g">Expenses</span><span class="val warn">'+gh(exp)+'</span></button>'
+   +'<button data-a="go" data-s="stock"><span class="g">What is in stock</span></button>'
+   +'<button data-a="openCash"><span class="g">The cash check</span></button>'
+   +'<button data-a="openBudget"><span class="g">Budget<em>work out a whole month</em></span></button></div>';
+  return {t:'How the shop is doing',w:pMonth(mk),back:'money',b:b};
+}
+
+function vSellers(){
+  var mk=S.dashMonth||mKey(todayISO()),stats=S.monthStats||{items:{},days:0};
+  var rows=Object.keys(stats.items).map(function(id){
+    var it=stats.items[id],ppb=Math.max(1,it.ppb||1);
+    return {name:it.name,pieces:it.pieces+it.bulkUnits*ppb,revenue:it.revenue,profit:it.profit,
+      margin:it.revenue>0?(it.profit/it.revenue)*100:0};
+  });
+  function blk(t,list,f){return '<div class="card"><p class="lede" style="margin:0 0 9px">'+t+'</p><dl>'
+    +list.slice(0,5).map(function(r){return kv(r.name,f(r));}).join('')+'</dl></div>';}
+  var b;
+  if(!rows.length) b=msg('','Nothing recorded for '+pMonth(mk)+' yet.');
+  else b=blk('Most pieces sold',rows.slice().sort(function(a,c){return c.pieces-a.pieces;}),function(r){return Math.round(r.pieces)+' pcs';})
+   +'<div class="gap"></div>'+blk('Brings in the most money',rows.slice().sort(function(a,c){return c.revenue-a.revenue;}),function(r){return gh(r.revenue);})
+   +'<div class="gap"></div>'+blk('Best margin',rows.filter(function(r){return r.revenue>0;}).sort(function(a,c){return c.margin-a.margin;}),function(r){return r.margin.toFixed(0)+'% · '+gh(r.profit);})
+   +'<div class="gap"></div>'+blk('Slowest movers',rows.slice().sort(function(a,c){return a.pieces-c.pieces;}),function(r){return Math.round(r.pieces)+' pcs';})
+   +'<div class="gap"></div>'+msg('','The top seller by quantity is rarely the top by profit. Cheap sachets move fast on thin margins; a crate of drinks moves slowly but carries more money in every sale.');
+  return {t:'Best and slowest',w:pMonth(mk),back:'dash',b:b};
+}
+
+function vGiven(){
+  var ms=monthsFromDays(),mk=S.dashMonth||mKey(todayISO());
+  var m=ms[mk]||{houseCost:0,freeCost:0},stats=S.monthStats||{items:{}};
+  var ms2=S.summary.months||{};
+  var allH=Object.keys(ms2).reduce(function(a,k){return a+(ms2[k].houseCost||0);},0);
+  var allF=Object.keys(ms2).reduce(function(a,k){return a+(ms2[k].freeCost||0);},0);
+  var rows=Object.keys(stats.items).map(function(id){
+    var it=stats.items[id];
+    return {name:it.name,total:(it.houseCost||0)+(it.freeCost||0),
+      pcs:(it.housePieces||0)+(it.freePieces||0),units:(it.houseUnits||0)+(it.freeUnits||0)};
+  }).filter(function(r){return r.total>0;}).sort(function(a,b){return b.total-a.total;});
+  var b=heroBox('Given out in '+pMonth(mk),m.houseCost+m.freeCost,'warn',
+      'Priced at what you paid, not what you would have charged. That is the money that actually left you.')
+   +'<div class="card"><dl>'+kv('Into the house',gh(m.houseCost),'warn')+kv('Free to people',gh(m.freeCost),'warn')+'</dl></div>'
+   +'<div class="gap"></div><div class="card"><p class="lede" style="margin:0 0 9px">Since you started</p><dl>'
+   + kv('Into the house',gh(allH))+kv('Free to people',gh(allF))
+   +'<div class="rule"></div>'+kv('All of it',gh(allH+allF),'warn',true)+'</dl></div>';
+  if(rows.length) b+='<div class="gap"></div><div class="card"><p class="lede" style="margin:0 0 9px">Which brands, '+pMonth(mk)+'</p><dl>'
+    +rows.map(function(r){return kv(r.name,gh(r.total)+(r.units?' · '+r.units+' whole':'')+(r.pcs?' · '+r.pcs+' pcs':''));}).join('')+'</dl></div>';
+  b+='<div class="gap"></div>'+msg('','This never comes off your profit. Profit is what the shop earned from what it sold; this is a separate cost, kept separate so you can see it plainly.');
+  return {t:'What giving away costs you',w:'',back:'dash',b:b};
+}
+
+function vStock(){
+  var p=plan(),stats=S.monthStats||{items:{},days:0};
+  var shelf=active().reduce(function(a,i){return a+st(i.id).bulkUnits*(Number(i.bulkCost)||0);},0);
+  var fridge=active().reduce(function(a,i){return a+st(i.id).fridgeOpen*cpp(i);},0);
+  var b=heroBox('Money tied up in stock',shelf+fridge,'','Priced at what you paid. Money already spent, not profit.')
+   +'<div class="card"><dl>'+kv('On the shelf',gh(shelf))+kv('Open in the fridge',gh(fridge))
+   +'<div class="rule"></div>'+kv('To get every shelf back to target',gh(p.total),'warn',true)+'</dl></div>';
+  active().forEach(function(i){
+    var s=st(i.id),u=esc(i.bulkUnit.toLowerCase()),ppb=Math.max(1,Number(i.piecesPerBulk)||1);
+    var r=p.rows.filter(function(x){return x.id===i.id;})[0]||{units:0,cost:0,targetUnits:0};
+    var mi=stats.items[i.id],sold=mi?mi.pieces+mi.bulkUnits*ppb:0;
+    var per=stats.days>0?sold/stats.days:0;
+    var cover=per>0?(s.bulkUnits*ppb+s.fridgeOpen)/per:null;
+    var age=s.fridgeOpen>0&&s.openedOn?dayGap(s.openedOn,todayISO()):null;
+    b+='<div class="gap"></div><div class="card">'
+     +'<p style="margin:0 0 10px;font-size:18px;font-weight:600">'+esc(i.name)+'</p><dl>'
+     + kv('On the shelf',s.bulkUnits+' '+u+(s.bulkUnits===1?'':'s'))
+     + kv('Open in the fridge',s.fridgeOpen+' pcs'+(age!==null?' · '+age+' days':''),(age!==null&&age>=STALE)?'bad':'')
+     + kv('Money tied up here',gh(s.bulkUnits*(Number(i.bulkCost)||0)+s.fridgeOpen*cpp(i)),'',true)
+     +'<div class="rule"></div>'
+     + kv('You pay',gh(i.bulkCost)+' a '+u,'warn')
+     + kv('You sell at',gh(i.bulkPrice)+' / '+gh(i.loosePrice)+' a piece')
+     + kv('You make a '+u,gh((Number(i.bulkPrice)||0)-(Number(i.bulkCost)||0)),'good')
+     +'<div class="rule"></div>'
+     + kv('Selling per day',per>0?per.toFixed(1)+' pcs':'nothing closed off yet')
+     + kv('That lasts about',cover===null?'—':(cover<1?'under a day':cover.toFixed(1)+' days'),(cover!==null&&cover<2)?'bad':'')
+     + kv('Target on the shelf',r.targetUnits+' '+u+(r.targetUnits===1?'':'s'))
+     + (r.units>0?kv('Buy',r.units+' '+u+(r.units===1?'':'s')+' — '+gh(r.cost),'bad'):kv('Buy','nothing yet','good'))
+     +'</dl></div>';
+  });
+  b+='<div class="gap"></div>'+msg('','&ldquo;On the shelf&rdquo; is what the book says, worked out from what you bought, sold and opened. Walk over and count. If it disagrees, fix it under More, Fix a balance.');
+  b='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><button class="btn key" style="margin:0" data-a="go" data-s="fix">Fix a balance</button><button class="btn line" style="margin:0" data-a="go" data-s="brands">Brands and prices</button></div>'+b;
+  return {t:'What is in stock',w:'brand by brand',b:b};
+}
+
+function vCashLog(){
+  if(!S.days.length) return {t:'The cash check',back:'home',b:msg('','Nothing recorded yet.')};
+  var pos=cashPos(0,0,0,0,openValue()),r=cashRead(pos),run=0;
+  var b=msg(r.t,'<b>'+esc(r.h)+'</b><div>'+esc(r.b)+'</div>')
+   +'<div class="gap"></div><div class="card"><dl>'
+   + kv('Cash counted, all time',gh(pos.counted))
+   + kv('Booked as sold, all time',gh(pos.expected))
+   +'<div class="rule"></div>'
+   + kv('The gap',gh(pos.gap),pos.gap<0?'bad':'good',true)
+   + kv('Most it can honestly be',gh(pos.ceiling))
+   +'</dl><p style="margin:9px 0 0;font-size:13px;color:var(--dim)">When the fridge is empty this gap must be zero. That is the moment the check is exact.</p></div>'
+   +'<p class="lede">Day by day · tap a day to open or change it</p>';
+  var runs={};
+  S.days.forEach(function(d){run+=d.actualCash-d.revenue;runs[d.date]=run;});
+  var list=S.days.slice().reverse(),shown=S.showAllDays?list:list.slice(0,30);
+  b+=shown.map(function(d){
+    return '<div class="line" data-a="startEntry" data-d="'+d.date+'" style="cursor:pointer">'
+     +'<span class="bod"><span class="ttl">'+pDate(d.date)+'</span>'
+     +'<span class="sub">counted '+gh(d.actualCash)+' · booked '+gh(d.revenue)+(d.savedBy?' · '+whoHTML(d.savedBy):'')+'</span></span>'
+     +'<span class="amt '+(runs[d.date]<-0.005?'bad':'')+'">'+gh(runs[d.date])+'</span></div>';
+  }).join('');
+  if(list.length>30&&!S.showAllDays) b+='<div class="gap"></div><button class="btn line sm" data-a="showAllDays">Show all '+list.length+' days</button>';
+  return {t:'The cash check',w:'day by day',back:'home',b:b};
+}
+
+
+
+/* ============================================================
+   BUDGET — the whole shop, not one brand.
+   A scratchpad: nothing here is ever saved.
+   ============================================================ */
+function budgetBase(){
+  var stats=S.monthStats||{items:{},days:0};
+  var rows=[], pieces=0, wholePieces=0;
+  active().forEach(function(i){
+    var ppb=Math.max(1,Number(i.piecesPerBulk)||1);
+    var m=stats.items[i.id]||{pieces:0,bulkUnits:0};
+    var bagsWorth=(m.bulkUnits||0)+(m.pieces||0)/ppb;
+    pieces+=(m.pieces||0);
+    wholePieces+=(m.bulkUnits||0)*ppb;
+    rows.push({i:i,ppb:ppb,bags:bagsWorth});
+  });
+  var tot=pieces+wholePieces;
+  return {rows:rows, share: tot>0 ? (pieces/tot)*100 : 60,
+          anyHistory: tot>0};
+}
+function budgetRun(volPct,sharePct,expenses){
+  var base=budgetBase(), out=[], inMoney=0, cost=0, capital=0;
+  base.rows.forEach(function(r){
+    var bags=r.bags*(volPct/100);
+    if(bags<=0) return;
+    var split=bags*(sharePct/100), whole=bags-split;
+    var bc=Number(r.i.bulkCost)||0;
+    var rev=whole*(Number(r.i.bulkPrice)||0)+split*r.ppb*(Number(r.i.loosePrice)||0);
+    var cg=bags*bc;
+    inMoney+=rev; cost+=cg; capital+=cg;
+    out.push({name:r.i.name,unit:r.i.bulkUnit,bags:bags,revenue:rev,cost:cg,
+              gross:rev-cg, margin: rev>0?((rev-cg)/rev)*100:0});
+  });
+  out.sort(function(a,b){return b.gross-a.gross;});
+  var gross=inMoney-cost, left=gross-expenses;
+  var marginRate=inMoney>0?gross/inMoney:0;
+  return {rows:out,inMoney:inMoney,cost:cost,capital:capital,gross:gross,
+          left:left,marginRate:marginRate,
+          breakEven: marginRate>0 ? expenses/marginRate : null,
+          roi: capital>0 ? (left/capital)*100 : null,
+          anyHistory:base.anyHistory, actualShare:base.share};
+}
+
+function vBudget(){
+  if(!active().length) return {t:'Budget',back:'home',b:msg('','Add your brands first, then come back.')};
+  var B=S.budget, mk=S.dashMonth||mKey(todayISO());
+  var base=budgetBase();
+  var vol=pNum(B.volume,100);
+  var share=pNum(B.fridgeShare,Math.round(base.share));
+  var exp=pNum(B.expenses,spendIn(mk));
+  var R=budgetRun(vol,share,exp);
+
+  var b='';
+  if(!base.anyHistory) b+=msg('hm','<b>No sales recorded yet,</b> so there is nothing to build a month on. Record a few nights first, then this screen becomes real. Until then it will read zero.')+'<div class="gap"></div>';
+
+  b+=heroBox('What the shop would clear in a month',R.left,R.left<0?'bad':'good',
+      R.left>=0
+        ? 'On '+gh(R.capital)+' of stock money'+(R.roi!==null?', that is about <b>'+R.roi.toFixed(0)+'%</b> a month on what you put in':'')+'.'
+        : 'At these numbers the shop does not cover its own expenses. The gap is <b>'+gh(-R.left)+'</b>.');
+
+  b+='<div class="card"><dl>'
+   + kv('Money in',gh(R.inMoney),'',true)
+   + kv('Cost of the stock',gh(R.cost),'warn')
+   + kv('Gross profit',gh(R.gross),R.gross<0?'bad':'good')
+   + kv('Less expenses',gh(exp),'warn')
+   +'<div class="rule"></div>'
+   + kv('Left at the end',gh(R.left),R.left<0?'bad':'good',true)
+   +'</dl></div><div class="gap"></div>';
+
+  b+='<div class="card"><dl>'
+   + kv('Money tied up in stock',gh(R.capital),'warn')
+   + kv('Your margin',(R.marginRate*100).toFixed(0)+'% of every cedi in')
+   + kv('Sales needed to break even',R.breakEven===null?'—':gh(R.breakEven))
+   +'</dl><p style="margin:9px 0 0;font-size:13px;color:var(--dim)">'
+   +'Below that much in sales the shop is running at a loss. Above it, the rest is yours.</p></div>';
+
+  b+='<p class="lede">Change the assumptions</p>'
+   + fld('Sell more or less than this month','100 means the same as now. 120 means a fifth more.',
+       tin('budget.volume',B.volume,'100','numeric'))
+   + fld('How much goes through the fridge (%)',
+       base.anyHistory?'You are actually running about '+Math.round(base.share)+'% right now'
+                      :'Your guess. Higher usually earns more.',
+       tin('budget.fridgeShare',B.fridgeShare,String(Math.round(base.share)),'numeric'))
+   + fld('Expenses for the month','Transport, electricity, the rest. Yours so far: '+gh(spendIn(mk)),
+       tin('budget.expenses',B.expenses,String(spendIn(mk).toFixed(2)),'decimal'));
+
+  if(String(B.volume)!==''||String(B.fridgeShare)!==''||String(B.expenses)!=='')
+    b+='<button class="btn line" data-a="resetBudget">Put the real numbers back</button><div class="gap"></div>';
+
+  /* what the fridge share is worth, in money */
+  var allWhole=budgetRun(vol,0,exp), allSplit=budgetRun(vol,100,exp);
+  b+='<div class="card"><p class="lede" style="margin:0 0 9px">Whole or through the fridge</p><dl>'
+   + kv('If you sold everything whole',gh(allWhole.left),allWhole.left<0?'bad':'')
+   + kv('At your current mix',gh(R.left),'',true)
+   + kv('If everything went through the fridge',gh(allSplit.left),allSplit.left<0?'bad':'good')
+   +'</dl><p style="margin:9px 0 0;font-size:13px;color:var(--dim)">'
+   +(allSplit.left>allWhole.left
+     ? 'Pushing more through the fridge is worth up to <b>'+gh(allSplit.left-allWhole.left)+'</b> a month to you.'
+     : 'Selling whole earns more on your current prices. The fridge is costing you money.')
+   +'</p></div><div class="gap"></div>';
+
+  if(R.rows.length){
+    b+='<div class="card"><p class="lede" style="margin:0 0 9px">Which brands carry the shop</p><dl>'
+     + R.rows.slice(0,12).map(function(r){
+        return kv(r.name,gh(r.gross)+' · '+r.margin.toFixed(0)+'%',r.gross<0?'bad':'');
+       }).join('')
+     +'</dl><p style="margin:9px 0 0;font-size:13px;color:var(--dim)">Gross profit each brand would bring in, before expenses. A brand in red is losing you money at its current price.</p></div>';
+  }
+
+  b+='<div class="gap"></div><button class="btn line" data-a="go" data-s="planner">Try a price on one brand</button>'
+   +'<div class="gap"></div>'
+   + msg('','Nothing on this screen is saved. Change a number, see what happens, close it and the real book is untouched.');
+
+  return {t:'Budget',w:'the whole shop, a month at a time',back:'money',b:b,
+    f:'Three numbers at the top drive everything below them.'};
+}
+
+/* ============================================================
+   TRY A PRICE — a scratchpad. Nothing here is saved
+   until you tap Use these prices.
+   ============================================================ */
+function plannerBrand(){
+  var items=active();
+  if(!items.length) return null;
+  var i=item(S.planner.brandId);
+  if(!i||!i.active){ i=items[0]; S.planner.brandId=i.id; }
+  return i;
+}
+function pNum(v,fallback){
+  if(v===''||v===null||v===undefined) return Number(fallback)||0;
+  return Number(v)||0;
+}
+function pct(part,whole){ return whole>0 ? (part/whole*100).toFixed(0)+'%' : '—'; }
+
+function vPlanner(){
+  var i=plannerBrand();
+  if(!i) return {t:'Try a price',back:'budget',b:msg('','Add a brand first, then come back.')};
+  var P=S.planner, u=esc(i.bulkUnit.toLowerCase());
+  var ppb=Math.max(1,Number(i.piecesPerBulk)||1);
+  var cost=Number(i.bulkCost)||0, costPc=cost/ppb;
+
+  var pp=pNum(P.piece,i.loosePrice), bp=pNum(P.bulk,i.bulkPrice);
+  var perPiece=pp-costPc, perBulkWhole=bp-cost;
+  var bulkAsPieces=ppb*pp, perBulkSplit=bulkAsPieces-cost;
+  var better=perBulkSplit-perBulkWhole;
+
+  /* month scenario — defaults come from what really happened */
+  var mk=mKey(todayISO());
+  var stats=S.monthStats||{items:{},days:0};
+  var mine=stats.items[i.id];
+  var realBags=mine?Math.round(mine.bulkUnits+(mine.pieces/ppb)):0;
+  var bags=pNum(P.bags,realBags);
+  var expenses=pNum(P.expenses,spendIn(mk));
+  var capital=pNum(P.capital,bags*cost);
+
+  var inWhole=bags*bp, inSplit=bags*bulkAsPieces, cogs=bags*cost;
+  var grossWhole=inWhole-cogs, grossSplit=inSplit-cogs;
+  var leftWhole=grossWhole-expenses, leftSplit=grossSplit-expenses;
+  var beWhole=perBulkWhole>0?Math.ceil(expenses/perBulkWhole):null;
+  var beSplit=perBulkSplit>0?Math.ceil(expenses/perBulkSplit):null;
+
+  var changed = String(P.piece)!=='' || String(P.bulk)!=='';
+
+  var b=selIn('planner.brandId',i.id,active().map(function(x){return {v:x.id,l:x.name};}))
+   +'<div class="gap"></div>';
+
+  b+='<div class="card"><p class="lede" style="margin:0 0 9px">What it costs you</p><dl>'
+   + kv('One '+u,gh(cost))
+   + kv('Pieces inside',String(ppb))
+   + kv('So one piece costs',gh(costPc),'',true)
+   +'</dl></div><div class="gap"></div>';
+
+  b+='<p class="lede">Try a price</p>'
+   + fld('Sell one piece for','Now '+gh(i.loosePrice),tin('planner.piece',P.piece,String(Number(i.loosePrice)||0),'decimal'))
+   + fld('Sell a whole '+u+' for','Now '+gh(i.bulkPrice),tin('planner.bulk',P.bulk,String(Number(i.bulkPrice)||0),'decimal'));
+
+  b+='<div class="card"><p class="lede" style="margin:0 0 9px">What you would make</p><dl>'
+   + kv('On one piece',gh(perPiece)+' · '+pct(perPiece,pp),perPiece<0?'bad':'good')
+   + kv('On a whole '+u,gh(perBulkWhole)+' · '+pct(perBulkWhole,bp),perBulkWhole<0?'bad':'good')
+   +'<div class="rule"></div>'
+   + kv('That '+u+' sold piece by piece',gh(bulkAsPieces))
+   + kv('Which earns',gh(perBulkSplit)+' · '+pct(perBulkSplit,bulkAsPieces),perBulkSplit<0?'bad':'good',true)
+   +'</dl></div><div class="gap"></div>';
+
+  b+= msg(better>0.005?'ok':(better<-0.005?'hm':''),
+      better>0.005
+        ? 'Splitting a '+u+' into the fridge earns <b>'+gh(better)+' more</b> than selling it whole. The fridge is where the money is on this one.'
+        : (better<-0.005
+          ? 'Selling the whole '+u+' earns <b>'+gh(-better)+' more</b> than splitting it. Pushing this one into the fridge loses you money.'
+          : 'Whole or split, this '+u+' earns you the same.'));
+
+  if(perPiece<0||perBulkWhole<0) b+='<div class="gap"></div>'
+    + msg('no','One of these prices is below what the item costs you. You would lose money on every sale.');
+
+  if(changed) b+='<div class="gap"></div>'
+    +'<button class="btn key" data-a="usePrices">Use these prices from now on</button>'
+    +'<button class="btn line" data-a="resetPlan">Put the old prices back</button>'
+    +'<div class="gap"></div>'+msg('','Saving these only changes nights recorded from now on. Nights already saved keep their own prices.');
+
+  b+='<p class="lede">Work out a month</p>'
+   + fld('How many '+u+'s would you sell in a month?',realBags?'You actually did about '+realBags+' this month':'Your guess',tin('planner.bags',P.bags,String(realBags),'numeric'))
+   + fld('Expenses for the month','Transport, electricity, the rest. Yours so far: '+gh(spendIn(mk)),tin('planner.expenses',P.expenses,String(spendIn(mk).toFixed(2)),'decimal'))
+   + fld('Money you put in to buy that stock','Works out as '+gh(bags*cost)+' at today’s cost',tin('planner.capital',P.capital,String((bags*cost).toFixed(2)),'decimal'));
+
+  b+='<div class="card"><p class="lede" style="margin:0 0 9px">If you sold them all whole</p><dl>'
+   + kv('Money in',gh(inWhole))
+   + kv('Cost of the stock',gh(cogs),'warn')
+   + kv('Gross profit',gh(grossWhole),grossWhole<0?'bad':'good')
+   + kv('Less expenses',gh(expenses),'warn')
+   +'<div class="rule"></div>'
+   + kv('You would be left with',gh(leftWhole),leftWhole<0?'bad':'good',true)
+   +'</dl></div><div class="gap"></div>';
+
+  b+='<div class="card"><p class="lede" style="margin:0 0 9px">If you sold them all piece by piece</p><dl>'
+   + kv('Money in',gh(inSplit))
+   + kv('Cost of the stock',gh(cogs),'warn')
+   + kv('Gross profit',gh(grossSplit),grossSplit<0?'bad':'good')
+   + kv('Less expenses',gh(expenses),'warn')
+   +'<div class="rule"></div>'
+   + kv('You would be left with',gh(leftSplit),leftSplit<0?'bad':'good',true)
+   +'</dl></div><div class="gap"></div>';
+
+  b+='<div class="card"><p class="lede" style="margin:0 0 9px">Just to cover your expenses</p><dl>'
+   + kv('Selling whole',beWhole===null?'never at this price':beWhole+' '+u+(beWhole===1?'':'s')+' a month',beWhole===null?'bad':'')
+   + kv('Selling piece by piece',beSplit===null?'never at this price':beSplit+' '+u+(beSplit===1?'':'s')+' a month',beSplit===null?'bad':'')
+   +'</dl><p style="margin:9px 0 0;font-size:13px;color:var(--dim)">Anything above that is profit you keep. Below it and the shop is running at a loss on this brand.</p></div>';
+
+  b+='<div class="gap"></div>'
+   + kv('Capital you would tie up',gh(capital),'warn',true)
+   +'<div class="gap"></div>'
+   + msg('','This whole screen is a scratchpad. Nothing is recorded unless you tap Use these prices.');
+
+  return {t:'Try a price',w:esc(i.name),back:'budget',b:b,
+    f:'Change a price or a number and every figure moves with it.'};
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+function vBrands(){
+  var b='';
+  CATS.forEach(function(c){
+    var set=S.items.filter(function(i){return i.active&&i.category===c.k;});
+    if(!set.length) return;
+    b+='<p class="lede">'+c.l+'</p>'+set.map(function(i){var s=st(i.id);
+      return '<div class="line" data-a="editItem" data-id="'+esc(i.id)+'" style="cursor:pointer">'
+       +'<span class="bod"><span class="ttl">'+esc(i.name)+'</span><span class="sub">'
+       +gh(i.loosePrice)+' a piece · '+gh(i.bulkPrice)+' a '+esc(i.bulkUnit.toLowerCase())+'<br>'
+       +s.bulkUnits+' on the shelf · '+s.fridgeOpen+' open in the fridge</span></span>'
+       +'<span class="amt" style="color:var(--dim)">›</span></div>';}).join('');
+  });
+  var off=S.items.filter(function(i){return !i.active;});
+  if(off.length) b+='<p class="lede">No longer selling</p>'+off.map(function(i){
+    return '<div class="line"><span class="bod"><span class="ttl">'+esc(i.name)+'</span></span>'
+     +'<button class="btn line sm" style="width:auto;padding:7px 12px" data-a="restore" data-id="'+esc(i.id)+'">Sell again</button></div>';}).join('');
+  b+='<div class="gap"></div><button class="btn key" data-a="newItem">Add a brand</button>';
+  return {t:'Brands and prices',back:'more',b:b};
+}
+
+function vItem(){
+  var d=S.editItem,u=String(d.bulkUnit||'').toLowerCase(),c=cpp(d);
+  var lm=(Number(d.loosePrice)||0)-c,bm=(Number(d.bulkPrice)||0)-(Number(d.bulkCost)||0);
+  var openNow=d.isNew?0:st(d.id).fridgeOpen;
+  var b='';
+  if(openNow>0) b+=msg('hm','<b>'+openNow+' pieces of this are open in the fridge.</b> Change the price now and all '
+    +openNow+' get booked at the new price when you close that batch off. Close it tonight first if that matters.')+'<div class="gap"></div>';
+  b+= fld('Name','The brand as you say it in the shop.',tin('editItem.name',d.name,'e.g. Voltic sachet'))
+   + fld('Type','',selIn('editItem.category',d.category,CATS.map(function(x){return {v:x.k,l:x.l};})))
+   + fld('You buy it by the…','',selIn('editItem.bulkUnit',d.bulkUnit,UNITS.map(function(x){return {v:x,l:x};})))
+   + fld('What one '+u+' costs you','',tin('editItem.bulkCost',d.bulkCost,'','decimal'))
+   + fld('Pieces inside one '+u,'This is what turns a finished bag into a number of sales.',tin('editItem.piecesPerBulk',d.piecesPerBulk,'','numeric'))
+   + fld('You sell one piece for','',tin('editItem.loosePrice',d.loosePrice,'','decimal'))
+   + fld('You sell a whole '+u+' for','',tin('editItem.bulkPrice',d.bulkPrice,'','decimal'))
+   + fld('Never drop below ('+u+'s)','Your target. The keep-back money refills up to this.',tin('editItem.targetBulk',d.targetBulk,'','numeric'))
+   + fld('How many '+u+'s on the shelf right now?',d.isNew?'Just to start the count off.':'Change only if the shelf disagrees with the app.',tin('editItem.startingBulk',d.startingBulk,'','numeric'))
+   +'<div class="card"><p class="lede" style="margin:0 0 9px">What this means</p><dl>'
+   +'<div class="k"><dt>One piece costs you</dt><dd class="num" id="wmC">'+gh(c)+'</dd></div>'
+   +'<div class="k"><dt>You make on each piece</dt><dd class="num '+(lm<0?'bad':'good')+'" id="wmL">'+gh(lm)+'</dd></div>'
+   +'<div class="k"><dt id="wmBt">You make on a whole '+esc(u)+'</dt><dd class="num '+(bm<0?'bad':'good')+'" id="wmB">'+gh(bm)+'</dd></div>'
+   +'</dl></div>'
+   +'<div id="wmWarn" style="display:'+((lm<0||bm<0)?'block':'none')+';margin-top:9px">'
+   + msg('no','One of these prices is below what the item costs you.')+'</div>'
+   +'<div class="gap"></div>'
+   + msg('ok','Days already saved never change. Every night is written down with the prices that were real that night.')
+   +'<div class="gap"></div><button class="btn key" data-a="saveItem">Save brand</button>'
+   +(!d.isNew&&d.active?'<button class="btn warnline" data-a="retire">Stop selling this</button>':'');
+  return {t:d.isNew?'New brand':(d.name||'Edit brand'),back:'brands',b:b};
+}
+function refreshMeans(){
+  var d=S.editItem;if(!d)return;var C=$('#wmC');if(!C)return;
+  var c=cpp(d),lm=(Number(d.loosePrice)||0)-c,bm=(Number(d.bulkPrice)||0)-(Number(d.bulkCost)||0);
+  C.textContent=gh(c);
+  var L=$('#wmL');L.textContent=gh(lm);L.className='num '+(lm<0?'bad':'good');
+  var B=$('#wmB');B.textContent=gh(bm);B.className='num '+(bm<0?'bad':'good');
+  var T=$('#wmBt');if(T)T.textContent='You make on a whole '+String(d.bulkUnit||'').toLowerCase();
+  var W=$('#wmWarn');if(W)W.style.display=(lm<0||bm<0)?'block':'none';
+}
+
+function vKinds(){
+  var b=msg('','These are what you pick from when adding an expense. Add whatever your shop actually pays for.')
+   +'<div class="gap"></div>';
+  S.kinds.forEach(function(k,n){
+    if(!k.active) return;
+    b+='<div class="line"><span class="bod">'+tin('kinds.'+n+'.name',k.name,'What is it?')+'</span>'
+     +'<button class="x" data-a="delKind" data-id="'+esc(k.id)+'">×</button></div>';
+  });
+  b+='<div class="gap"></div><button class="btn line" data-a="addKind">Add an expense type</button>'
+   +'<button class="btn key" data-a="saveKinds">Save</button>';
+  return {t:'Expense types',w:'your own list',back:'more',b:b};
+}
+
+function vBills(){
+  var tot=S.bills.reduce(function(a,b){return a+(Number(b.monthlyAmount)||0);},0);
+  var b=msg('','A yardstick only. These are never taken off your profit. They sit on the dashboard so you can see whether what you actually spent is above or below what you planned for.')
+   +'<div class="gap"></div>';
+  b+=S.bills.map(function(x,n){
+    return '<div class="card" style="margin-bottom:8px">'+tin('bills.'+n+'.name',x.name,'What is it?')
+     +'<div class="gap"></div>'+tin('bills.'+n+'.monthlyAmount',x.monthlyAmount,'0.00','decimal')
+     +'<div class="gap"></div><button class="btn warnline sm" data-a="delBill" data-id="'+esc(x.id)+'">Remove</button></div>';}).join('');
+  b+='<button class="btn line" data-a="addBill">Add a bill</button>'
+   +'<div class="gap"></div><div class="card"><dl>'+kv('Expected every month',gh(tot),'',true)+'</dl></div>'
+   +'<div class="gap"></div><button class="btn key" data-a="saveBills">Save</button>';
+  return {t:'Monthly bills',w:'a yardstick',back:'more',b:b};
+}
+
+function vRecount(){ return vFix(); }
+
+function vLook(){
+  var b=msg('','This choice is kept on this phone only, so everyone helping in the shop can pick what suits them. The figures are the same for everyone.')
+   +'<p class="lede">Design</p><div class="seg">'
+   +SKINS.map(function(s){return '<button class="'+(skin()===s.k?'on':'')+'" data-a="skin" data-v="'+s.k+'">'+s.l+'</button>';}).join('')
+   +'</div><p class="lede">Light or dark</p><div class="seg">'
+   +['dark','light','auto'].map(function(t){
+     return '<button class="'+(theme()===t?'on':'')+'" data-a="theme" data-v="'+t+'">'
+      +(t==='auto'?'Follow phone':t.charAt(0).toUpperCase()+t.slice(1))+'</button>';}).join('')
+   +'</div><div class="gap"></div><div class="card"><dl>'
+   + kv('Night Shop','calm, rounded, wine and rose (the default)')
+   + kv('Ledger','compact, like an account book')
+   +'</dl></div>';
+  return {t:'Look',w:'this phone only',back:'more',b:b};
+}
+
+function vGuide(){
+  if(S.guideId){
+    var gd=GUIDE.filter(function(x){return x.id===S.guideId;})[0];
+    return {t:gd.t,back:'guide',b:gd.b.map(function(p){return '<p style="font-size:17px;margin:0 0 14px">'+esc(p)+'</p>';}).join('')};
+  }
+  return {t:'How to use this',w:'pick what you need',back:'more',
+    b:'<div class="nav">'+GUIDE.map(function(gd){
+      return '<button data-a="guide" data-g="'+gd.id+'"><span class="g">'+esc(gd.t)+'</span></button>';}).join('')+'</div>'};
+}
+
+function vData(){
+  return {t:'Your data',back:'more',b:
+    msg('ok','Your data is already a spreadsheet you own. There is nothing to export and nothing to lose if this app stops working.')
+    +'<div class="gap"></div><div class="card">'
+    +'<p style="margin:0 0 6px;font-size:17px;font-weight:700">Open the spreadsheet</p>'
+    +'<p style="margin:0;color:var(--dim);font-size:14px">Days holds one row per day. DayLines holds one row per brand per day, with the prices that were real that day. The Summary tab adds up each month with formulas, on its own.</p>'
+    +'<div class="gap"></div><a class="btn line" href="'+esc(S.sheetUrl)+'" target="_blank" rel="noopener">Open in Google Sheets</a></div>'
+    +'<div class="gap"></div><div class="card"><p style="margin:0 0 6px;font-size:17px;font-weight:700">Backups</p>'
+    +'<p style="margin:0;color:var(--dim);font-size:14px">A copy of the whole Sheet goes into your Drive every week. More › Backup shows the last one and has Back up now.</p>'
+    +'<div class="gap"></div><button class="btn line" data-a="openBackup">Backup</button></div>'};
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+var VIEWS={home:vHome,entry:vEntry,saved:vSaved,spend:vSpend,dash:vDash,sellers:vSellers,
+  given:vGiven,stock:vStock,cashlog:vCashLog,brands:vBrands,item:vItem,kinds:vKinds,
+  bills:vBills,recount:vRecount,look:vLook,guide:vGuide,data:vData,planner:vPlanner,budget:vBudget};
+var lastKey=null;
+function render(){
+  var y=window.scrollY;
+  var key=S.screen+'|'+(S.guideId||'')+'|'+(S.editItem?'e':'')+'|'+(S.entry?S.entry.date:'');
+  var same=key===lastKey;
+  var v=(VIEWS[S.screen]||vHome)();
+  $('#hT').textContent=v.t||'';
+  $('#hW').textContent=v.w||'';
+  $('#view').innerHTML=v.b||'';
+  $('#foot').innerHTML=v.f||'';
+  var bk=$('#back');
+  if(v.back){bk.style.display='grid';bk.setAttribute('data-a','go');bk.setAttribute('data-s',v.back);$('#logo').style.display='none';}
+  else {bk.style.display='none';$('#logo').style.display='grid';}
+  renderTabs();
+  lastKey=key;
+  if(same)window.scrollTo(0,y);else window.scrollTo(0,0);
+  centerStrip();
+}
+function go(s){
+  if(s==='home'){S.editItem=null;S.spendDraft=null;S.guideId=null;}
+  if(s==='brands')S.editItem=null;
+  if(s==='guide')S.guideId=null;
+  if(s==='recount'){s='fix';}
+  if(s==='fix')S.fix=null;
+  if(s==='entry'&&!S.entry){startEntry(todayISO());return;}
+  S.screen=s;render();
+}
+
+/* ============================================================
+   SHEETS
+   ============================================================ */
+function openSheet(h){$('#sheet').innerHTML=h;$('#scrim').classList.add('on');}
+function shut(){$('#scrim').classList.remove('on');}
+
+function menuSheet(){ return ''; }
+function brandSheet(deed){
+  var d=DEEDS[deed];
+  return '<div class="grab"></div><h2>'+d.label+' — which brand?</h2><p class="sub">'+d.hint+'</p>'
+   +'<input class="inp" data-a="pfind" placeholder="Type a name…" style="margin-bottom:9px">'
+   +'<div id="picks">'+sortedBrands().map(function(b){var s=st(b.id);
+     return '<button class="pick" data-n="'+esc(b.name.toLowerCase())+'" data-a="chose" data-id="'+esc(b.id)+'" data-deed="'+deed+'">'
+      +'<b>'+esc(b.name)+'</b><em>'+s.bulkUnits+' '+esc(b.bulkUnit.toLowerCase())+'s on the shelf'
+      +(s.fridgeOpen?' · '+s.fridgeOpen+' open in the fridge':'')+'</em></button>';}).join('')+'</div>';
+}
+function amountSheet(){
+  var d=S.draft,b=item(d.brand),dd=DEEDS[d.deed],asP=d.as==='piece';
+  var each=asP?cpp(b):(Number(b.bulkCost)||0);
+  var m='';
+  if(d.deed==='opened')   m='<b>'+(d.n*Math.max(1,Number(b.piecesPerBulk)||1))+' pieces</b> go into the fridge. No money yet.';
+  if(d.deed==='delivery') m='Costs you <b>'+gh(d.n*(Number(b.bulkCost)||0))+'</b>';
+  if(d.deed==='given')    m='Costs you <b>'+gh(d.n*each)+'</b> — never counted as a sale';
+  return '<div class="grab"></div><h2>'+esc(b.name)+'</h2><p class="sub">'+dd.label+' · '+dd.hint.toLowerCase()+'</p>'
+   +(d.deed==='given'?'<div class="seg">'
+     +'<button class="'+(d.to==='free'?'on':'')+'" data-a="draft" data-k="to" data-v="free">Free to someone</button>'
+     +'<button class="'+(d.to==='house'?'on':'')+'" data-a="draft" data-k="to" data-v="house">Into the house</button></div>':'')
+   +((d.deed==='given'&&st(b.id).fridgeOpen>0)?'<div class="seg">'
+     +'<button class="'+(!asP?'on':'')+'" data-a="draft" data-k="as" data-v="bulk">Whole '+esc(b.bulkUnit.toLowerCase())+'s</button>'
+     +'<button class="'+(asP?'on':'')+'" data-a="draft" data-k="as" data-v="piece">Pieces from the fridge</button></div>':'')
+   +'<div class="spin"><button data-a="draftN" data-d="-1">−</button>'
+   +'<div class="val num">'+d.n+'</div><button data-a="draftN" data-d="1">+</button></div>'
+   +'<p class="worth">'+m+'</p>'
+   +'<button class="btn key" data-a="addEvent">Add it</button>'
+   +'<button class="btn line" data-a="shut">Cancel</button>';
+}
+function ranoutSheet(id){
+  var l=lineFor(item(id)),left=S.ranLeft||0;
+  return '<div class="grab"></div><h2>'+esc(l.name)+' ran out</h2>'
+   +'<p class="sub">'+l.openTotal+' pieces were open. How many are still left?</p>'
+   +'<div class="spin"><button data-a="ranN" data-d="-1">−</button>'
+   +'<div class="val num">'+left+'</div><button data-a="ranN" data-d="1">+</button></div>'
+   +'<p class="worth">Books <b>'+(l.openTotal-left)+' pieces</b> as sold — <b>'
+   +gh(Math.max(0,l.openTotal-left)*l.loosePrice)+'</b></p>'
+   +'<button class="btn key" data-a="confirmRan">Confirm</button>'
+   +'<button class="btn line" data-a="shut">Cancel</button>';
+}
+function spendSheet(){
+  var d=S.spendDraft,ks=S.kinds.filter(function(k){return k.active;});
+  if(!ks.length) return '<div class="grab"></div><h2>No expense types yet</h2>'
+    +'<p class="sub">Add at least one first.</p>'
+    +'<button class="btn key" data-a="go" data-s="kinds">Set them up</button>'
+    +'<button class="btn line" data-a="shut">Cancel</button>';
+  return '<div class="grab"></div><h2>Add an expense</h2><p class="sub">Real money you paid out.</p>'
+   + fld('What for','',selIn('spendDraft.kind',d.kind,ks.map(function(k){return {v:k.name,l:k.name};})))
+   + fld('How much','',tin('spendDraft.amount',d.amount,'0.00','decimal'))
+   + fld('When','',dateIn('spendDraft.date',d.date))
+   + fld('Note','Optional.',tin('spendDraft.note',d.note,'e.g. taxi to the depot'))
+   +'<button class="btn key" data-a="saveSpend">Save it</button>'
+   +'<button class="btn line" data-a="shut">Cancel</button>';
+}
+function nameSheet(){
+  return '<div class="grab"></div><h2>Shop name</h2><p class="sub">What shows at the top.</p>'
+   + tin('shopName',S.shopName,'My shop')
+   +'<div class="gap"></div><button class="btn key" data-a="saveName">Save</button>'
+   +'<button class="btn line" data-a="shut">Cancel</button>';
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+var drag={x:0,y:0,moved:false};
+document.addEventListener('touchstart',function(e){var t=e.touches[0];drag.x=t.clientX;drag.y=t.clientY;drag.moved=false;},{passive:true});
+document.addEventListener('touchmove',function(e){var t=e.touches[0];
+  if(Math.abs(t.clientX-drag.x)>8||Math.abs(t.clientY-drag.y)>8)drag.moved=true;},{passive:true});
+
+function setPath(p,v){var a=p.split('.'),o=S;
+  for(var i=0;i<a.length-1;i++){if(o[a[i]]===undefined||o[a[i]]===null)o[a[i]]={};o=o[a[i]];}
+  o[a[a.length-1]]=v;}
+
+document.addEventListener('input',function(e){
+  var el=e.target;
+  if(el.getAttribute&&el.getAttribute('data-a')==='find'){S.q=el.value;render();return;}
+  if(el.getAttribute&&el.getAttribute('data-a')==='pfind'){
+    var q=el.value.toLowerCase().trim(),ps=document.querySelectorAll('#picks .pick');
+    for(var i=0;i<ps.length;i++) ps[i].style.display=(!q||ps[i].getAttribute('data-n').indexOf(q)>=0)?'':'none';
+    return;
+  }
+  var f=el.getAttribute&&el.getAttribute('data-f');
+  if(f){setPath(f,el.value);if(f.indexOf('editItem.')===0)refreshMeans();}
+});
+document.addEventListener('change',function(e){
+  var el=e.target,f=el.getAttribute&&el.getAttribute('data-f');
+  if(!f)return;
+  if(f==='dashMonth'){S.dashMonth=el.value;loadStats(el.value);return;}
+  if(f==='editItem.bulkUnit'||f==='editItem.category'){render();return;}
+  if(f==='planner.brandId'){S.planner.piece='';S.planner.bulk='';S.planner.bags='';
+    S.planner.expenses='';S.planner.capital='';render();return;}
+  if(f.indexOf('budget.')===0||f.indexOf('planner.')===0){render();return;}
+});
+
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-a]');if(!el)return;
+  if(drag.moved){drag.moved=false;return;}
+  var a=el.getAttribute('data-a');
+
+  if(a==='scrim'){ if(e.target.id==='scrim') shut(); return; }
+  if(a==='shut'){shut();return;}
+  if(a==='menu'){go('more');return;}
+  if(a==='go'){shut();go(el.getAttribute('data-s'));return;}
+  if(a==='guide'){S.guideId=el.getAttribute('data-g');S.screen='guide';render();return;}
+  if(a==='skin'){try{localStorage.setItem('db_skin',el.getAttribute('data-v'));}catch(x){}applyLook();render();return;}
+  if(a==='theme'){try{localStorage.setItem('db_theme',el.getAttribute('data-v'));}catch(x){}applyLook();render();return;}
+  if(a==='shopname'){openSheet(nameSheet());return;}
+  if(a==='saveName'){busy(true);call('saveShopName',S.shopName).then(function(){busy(false);shut();render();})
+    .catch(function(x){busy(false);fail(x.message||String(x));});return;}
+
+  if(a==='startEntry'){startEntry(el.getAttribute('data-d')||todayISO());return;}
+  if(a==='bump'){
+    var id=el.getAttribute('data-id');
+    setv(id,'bulkSold',gv(id,'bulkSold')+Number(el.getAttribute('data-d')));
+    touchTile(id);            /* repaint one tile, not the whole screen */
+    return;
+  }
+  if(a==='sheet'){openSheet(brandSheet(el.getAttribute('data-deed')));return;}
+  if(a==='chose'){S.draft={brand:el.getAttribute('data-id'),deed:el.getAttribute('data-deed'),n:1,as:'bulk',to:'free'};
+    openSheet(amountSheet());return;}
+  if(a==='draft'){S.draft[el.getAttribute('data-k')]=el.getAttribute('data-v');openSheet(amountSheet());return;}
+  if(a==='draftN'){S.draft.n=Math.max(1,S.draft.n+Number(el.getAttribute('data-d')));openSheet(amountSheet());return;}
+  if(a==='addEvent'){
+    var d2=S.draft,key;
+    if(d2.deed==='opened')key='unitsToFridge';
+    else if(d2.deed==='delivery')key='purchased';
+    else key=(d2.to==='house'?'house':'free')+(d2.as==='piece'?'Pieces':'Units');
+    setv(d2.brand,key,gv(d2.brand,key)+d2.n);shut();render();return;
+  }
+  if(a==='ranout'){S.ranId=el.getAttribute('data-id');S.ranLeft=0;openSheet(ranoutSheet(S.ranId));return;}
+  if(a==='ranN'){S.ranLeft=Math.max(0,S.ranLeft+Number(el.getAttribute('data-d')));openSheet(ranoutSheet(S.ranId));return;}
+  if(a==='confirmRan'){S.entry.close[S.ranId]={left:S.ranLeft||0};shut();render();return;}
+  if(a==='undo'){var u=el.getAttribute('data-u'),iid=el.getAttribute('data-id');
+    if(u==='close')delete S.entry.close[iid];else setv(iid,u,0);render();return;}
+  if(a==='saveDay'){doSaveDay();return;}
+  if(a==='openDay'){openDay(el.getAttribute('data-d'));return;}
+  if(a==='openCash'){
+    if(S.daysLoaded){go('cashlog');return;}
+    busy(true);
+    call('getDays').then(function(d){busy(false);S.days=d||[];S.daysLoaded=true;go('cashlog');})
+      .catch(function(x){busy(false);fail(x.message||String(x));});
+    return;
+  }
+  if(a==='refresh'){doRefresh();return;}
+  if(a==='openBudget'){
+    S.dashMonth=mKey(todayISO());
+    if(S.statsFor===S.dashMonth&&S.monthStats){go('budget');return;}
+    busy(true);
+    call('getMonthStats',S.dashMonth).then(function(r){busy(false);
+      S.monthStats=r;S.statsFor=S.dashMonth;go('budget');})
+      .catch(function(x){busy(false);fail(x.message||String(x));});
+    return;
+  }
+  if(a==='openDash'){S.dashMonth=mKey(todayISO());loadStats(S.dashMonth,'dash');return;}
+
+  if(a==='newSpend'){var k0=S.kinds.filter(function(k){return k.active;})[0];
+    S.spendDraft={kind:k0?k0.name:'',amount:'',date:todayISO(),note:''};openSheet(spendSheet());return;}
+  if(a==='saveSpend'){if(!(Number(S.spendDraft.amount)>0)){fail('Type how much you spent.');return;}doSaveSpend();return;}
+  if(a==='delSpend'){doDelSpend(el.getAttribute('data-id'));return;}
+
+  if(a==='addKind'){S.kinds.push({id:uid(),name:'',active:true});render();return;}
+  if(a==='delKind'){var kid=el.getAttribute('data-id');
+    S.kinds=S.kinds.map(function(k){return k.id===kid?{id:k.id,name:k.name,active:false}:k;});render();return;}
+  if(a==='saveKinds'){busy(true);call('saveKinds',S.kinds).then(function(){busy(false);go('home');})
+    .catch(function(x){busy(false);fail(x.message||String(x));});return;}
+
+  if(a==='addBill'){S.bills.push({id:uid(),name:'',monthlyAmount:0});render();return;}
+  if(a==='delBill'){var bid=el.getAttribute('data-id');
+    S.bills=S.bills.filter(function(b){return b.id!==bid;});render();return;}
+  if(a==='saveBills'){busy(true);call('saveBills',S.bills).then(function(){busy(false);go('home');})
+    .catch(function(x){busy(false);fail(x.message||String(x));});return;}
+
+  if(a==='newItem'){S.editItem={id:uid(),name:'',category:'sachet',bulkUnit:'Bag',bulkCost:0,
+    piecesPerBulk:30,loosePrice:0,bulkPrice:0,targetBulk:0,active:true,isNew:true,startingBulk:0};
+    S.screen='item';render();return;}
+  if(a==='editItem'){var it=item(el.getAttribute('data-id'));
+    S.editItem=JSON.parse(JSON.stringify(it));S.editItem.isNew=false;
+    S.editItem.startingBulk=st(it.id).bulkUnits;S.screen='item';render();return;}
+  if(a==='saveItem'){if(!String(S.editItem.name||'').trim()){fail('Give the brand a name first.');return;}doSaveItem();return;}
+  if(a==='retire'){doRetire();return;}
+  if(a==='restore'){doRestore(el.getAttribute('data-id'));return;}
+  if(a==='resetPlan'){S.planner.piece='';S.planner.bulk='';render();return;}
+  if(a==='resetBudget'){S.budget={volume:'',fridgeShare:'',expenses:''};render();return;}
+  if(a==='usePrices'){doUsePrices();return;}
+  if(a==='saveRecount'){doRecount();return;}
+});
+
+/* ============================================================
+   SERVER
+   ============================================================ */
+function boot(){
+  applyLook();
+  try{S.token=localStorage.getItem('dsb_token')||'';}catch(e){S.token='';}
+  if(!window.__IN_GAS&&'serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){});
+    navigator.serviceWorker.addEventListener('message',function(ev){if(ev.data&&ev.data.type==='dsb-go')openFromUrl(ev.data.url);});
+    try{if(navigator.clearAppBadge)navigator.clearAppBadge();}catch(e){}
+  }
+  if(!S.token){showLogin();return;}
+  call('bootFast',todayISO()).then(function(d){
+    takeBoot(d);S.ready=true;if(S.screen==='login')S.screen='home';
+    google.script.url.getLocation(function(loc){
+      var p=(loc&&loc.parameter)||{};
+      if(p.go==='entry')startEntry(todayISO());
+      else if(p.go==='day'&&/^\d{4}-\d\d-\d\d$/.test(p.d||''))startEntry(p.d);
+      else if(p.go==='stock')go('stock');
+      else render();
+    });
+    /* The rest arrives behind the first screen. Nothing waits on it. */
+    call('loadRest').then(function(r){
+      S.bills=r.bills||[];S.spend=r.spend||[];S.cash=r.cash||[];S.restLoaded=true;
+      if(['home','spend','dash','money'].indexOf(S.screen)>=0)render();
+    }).catch(function(){});
+  }).catch(function(e){
+    if(!S.token){return;}
+    $('#hT').textContent='Could not open the book';
+    $('#view').innerHTML=msg('no',esc(e.message||e))+'<div class="gap"></div><button class="btn line" data-a="retryBoot">Try again</button>';
+  });
+}
+function doRefresh(){
+  if(!S.token){showLogin();return;}
+  busy(true,'Refreshing…');
+  call('refreshAll',todayISO()).then(function(d){
+    takeBoot(d);S.statsFor=null;S.monthStats=null;S.daysLoaded=false;
+    return call('loadRest');
+  }).then(function(r){
+    S.bills=r.bills||[];S.spend=r.spend||[];S.cash=r.cash||[];S.restLoaded=true;
+    busy(false);shut();
+    if(S.screen==='entry'&&S.entry)startEntry(S.entry.date,true);else render();
+  }).catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function startEntry(date,force){
+  date=date||todayISO();
+  if(date>todayISO()){fail('That day has not happened yet.');return;}
+  if(!force&&S.screen==='entry'&&S.entry&&S.entry.date!==date&&entryDirty()){S.pendingDate=date;openSheet(leaveSheet());return;}
+  function begin(t){
+    S.entry={date:t.date||date,open:t.open||{},vals:clone(t.vals||{}),close:clone(t.close||{}),prices:t.prices||{},
+      cash:t.existing?String(t.actualCash||''):'',existing:!!t.existing,savedBy:t.savedBy||'',later:t.later||0,
+      orig:t.existing?{vals:clone(t.vals||{}),close:clone(t.close||{}),cash:t.actualCash||0}:null};
+    S.q='';S.screen='entry';lastKey=null;render();
+  }
+  /* Today's opening state came down with the very first load, so today opens with no waiting. */
+  if(!force&&date===todayISO()&&S.today){begin(S.today);return;}
+  busy(true,'Opening '+pDay(date)+'…');
+  call('getDayPack',date).then(function(t){
+    busy(false);if(date===todayISO())S.today=t;begin(t);
+  }).catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function doSaveDay(){
+  var e=S.entry,all=allLines(),t=totals(all),lines=all.filter(function(l){return l.touched;});
+  var vals={},close={};
+  Object.keys(e.vals).forEach(function(id){var v=e.vals[id]||{},o={},any=false;
+    ['bulkSold','purchased','unitsToFridge','houseUnits','housePieces','freeUnits','freePieces'].forEach(function(k){o[k]=Number(v[k])||0;if(o[k])any=true;});
+    if(any)vals[id]=o;});
+  Object.keys(e.close).forEach(function(id){close[id]={left:Number(e.close[id].left)||0};});
+  busy(true);
+  call('saveDay',{date:e.date,vals:vals,close:close,actualCash:Number(e.cash)||0})
+    .then(function(r){
+      busy(false);S.stock=r.stock;S.summary=r.summary||S.summary;
+      S.closedDays=(S.closedDays||[]).filter(function(d){return d!==e.date;});
+      S.day={date:e.date,actualCash:Number(e.cash)||0,totals:t,lines:lines,savedBy:S.user?S.user.name:'',replayed:r.replayed||0,problems:r.problems||[]};
+      S.entry=null;S.today=null;S.statsFor=null;S.daysLoaded=false;S.screen='saved';render();
+    }).catch(function(x){busy(false);fail(x.message||String(x));});
+}
+function openDay(date){ startEntry(date); }
+function loadStats(mk,then){
+  if(S.statsFor===mk&&S.monthStats){if(then)go(then);else render();return;}
+  busy(true);
+  call('getMonthStats',mk).then(function(r){busy(false);S.monthStats=r;S.statsFor=mk;
+    if(then)go(then);else render();}).catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function doSaveSpend(){
+  var d=S.spendDraft;
+  var e={id:uid(),date:d.date,kind:d.kind,amount:Number(d.amount)||0,note:d.note||''};
+  busy(true);
+  call('addSpend',e).then(function(){busy(false);S.spend.push(e);S.spendDraft=null;shut();render();})
+    .catch(function(x){busy(false);fail(x.message||String(x));});
+}
+function doDelSpend(id){
+  busy(true);
+  call('deleteSpend',id).then(function(){busy(false);
+    S.spend=S.spend.filter(function(s){return s.id!==id;});render();})
+    .catch(function(x){busy(false);fail(x.message||String(x));});
+}
+function doSaveItem(){
+  var d=JSON.parse(JSON.stringify(S.editItem));
+  var isNew=d.isNew,start=Math.max(0,Math.floor(Number(d.startingBulk)||0));
+  delete d.isNew;delete d.startingBulk;
+  d.bulkCost=Number(d.bulkCost)||0;
+  d.piecesPerBulk=Math.max(1,Math.floor(Number(d.piecesPerBulk)||1));
+  d.loosePrice=Number(d.loosePrice)||0;d.bulkPrice=Number(d.bulkPrice)||0;
+  d.targetBulk=Math.max(0,Math.floor(Number(d.targetBulk)||0));
+  var items=isNew?S.items.concat([d]):S.items.map(function(i){return i.id===d.id?d:i;});
+  var shelfChanged=!isNew&&start!==st(d.id).bulkUnits;
+  busy(true);
+  call('saveItems',items).then(function(){
+    if(isNew){var stock={};stock[d.id]={bulkUnits:start,fridgeOpen:0,openedOn:''};return call('saveStock',stock);}
+    if(shelfChanged) return call('saveCorrection',{date:todayISO(),when:'end',items:[{id:d.id,bulk:start}],reason:'Shelf count changed on the brand page'}).then(function(r){return r.stock;});
+    return null;
+  }).then(function(stock){busy(false);S.items=items;if(stock)S.stock=stock;S.today=null;S.editItem=null;go('brands');})
+    .catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function doRetire(){
+  var items=S.items.map(function(i){return i.id===S.editItem.id?Object.assign({},i,{active:false}):i;});
+  busy(true);
+  call('saveItems',items).then(function(){busy(false);S.items=items;S.editItem=null;go('brands');})
+    .catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function doRestore(id){
+  var items=S.items.map(function(i){return i.id===id?Object.assign({},i,{active:true}):i;});
+  busy(true);
+  call('saveItems',items).then(function(){busy(false);S.items=items;render();})
+    .catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function doUsePrices(){
+  var i=plannerBrand();if(!i)return;
+  var pp=pNum(S.planner.piece,i.loosePrice),bp=pNum(S.planner.bulk,i.bulkPrice);
+  var items=S.items.map(function(x){
+    return x.id===i.id?Object.assign({},x,{loosePrice:pp,bulkPrice:bp}):x;});
+  busy(true);
+  call('saveItems',items).then(function(){busy(false);S.items=items;
+    S.planner.piece='';S.planner.bulk='';render();})
+    .catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function doRecount(){ doSaveFix(); }
+
+
+/* ============================================================
+   22 DEC 2026 · ANY DAY, CASH BOOK, SALES GRAPH, SIGN-IN, BACKUP,
+   REPORTS, PHONE ALERTS, LAPTOP LAYOUT
+   ============================================================ */
+var NOAUTH={getLoginInfo:1,login:1};
+var WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WDL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var ICONS={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',close:'<path d="M5 12l5 5L20 7"/>',
+ stock:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',box:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+ money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',chev:'<path d="M9 6l6 6-6 6"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',fix:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',dash:'<path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/>',
+ check:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2"/>',
+ out:'<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>',inn:'<path d="M12 20V8M7 13l5-5 5 5M5 4h14"/>',save:'<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h8V4M8 20v-6h8v6"/>',
+ tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 3 7 3 7H3s3-1 3-7"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+ people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+ hist:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',pdf:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+ palette:'<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/>',
+ book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',bill:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+ sheet:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',shop:'<path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9h16"/><path d="M9 20v-6h6v6"/>',
+ key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7M12 17h.01"/>'};
+function ICON(k,s){s=s||20;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[k]||'')+'</svg>';}
+function clone(o){return JSON.parse(JSON.stringify(o||{}));}
+function pDay(i){if(!i)return'';var d=new Date(i+'T12:00:00');return WD[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()];}
+function addDays(i,n){var d=new Date(i+'T12:00:00');d.setDate(d.getDate()+n);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function savedSet(){var o={};(S.summary.dates||[]).forEach(function(d){o[d]=1;});return o;}
+function missedDays(){
+  var sv=savedSet(),cl={},out=[],t=todayISO(),first=(S.summary.dates||[])[0];
+  if(!first) return out;
+  (S.closedDays||[]).forEach(function(d){cl[d]=1;});
+  for(var i=14;i>=1;i--){var d=addDays(t,-i);if(d>first&&!sv[d]&&!cl[d])out.push(d);}
+  return out;
+}
+function navRow(a,ic,t,sub,val){
+  var at=a.indexOf('go:')===0?'data-a="go" data-s="'+a.slice(3)+'"':'data-a="'+a+'"';
+  return '<button '+at+'><span class="mi">'+ICON(ic,18)+'</span><span class="g">'+esc(t)+(sub?'<em>'+esc(sub)+'</em>':'')+'</span>'
+    +(val?'<span class="val">'+val+'</span>':'')+'<span class="chev">'+ICON('chev',18)+'</span></button>';
+}
+function whoHTML(name){name=String(name||'');if(!name)return'';
+  return esc(name)+(S.user&&name.toLowerCase()===S.user.name.toLowerCase()?' <span class="you">(you)</span>':'');}
+
+/* ---------- the date strip, as in Personal Evaluation ---------- */
+function stripHTML(sel,where){
+  var t=todayISO(),sv=savedSet(),cl={},first=(S.summary.dates||[])[0]||t;
+  (S.closedDays||[]).forEach(function(d){cl[d]=1;});
+  var start=addDays(t,-20);if(sel<start)start=addDays(sel,-3);
+  var h='<div class="strip" role="listbox" aria-label="Pick a day"><label class="calb" aria-label="Pick an older date">'+ICON('cal',18)
+    +'<input type="date" data-a="pickDate" max="'+t+'" value="'+sel+'"></label>';
+  for(var d=start;d<=t;d=addDays(d,1)){
+    var dt=new Date(d+'T12:00:00'),s=sv[d]?'ok':(cl[d]?'shut':(d===t?'today':(d>first?'miss':'')));
+    var mark=s==='ok'?'✓':s==='shut'?'—':s==='miss'?'•':(d===t?'today':'');
+    h+='<button class="day '+(s==='today'?'':s)+(d===sel?' on':'')+'" data-a="startEntry" data-d="'+d+'" role="option" aria-selected="'+(d===sel)+'" aria-label="'+esc(pDay(d))+'">'
+      +WD[dt.getDay()]+'<b>'+dt.getDate()+'</b><i>'+mark+'</i></button>';
+  }
+  return h+'</div>';
+}
+function centerStrip(){var s=document.querySelector('.strip');if(!s)return;var on=s.querySelector('.day.on')||s.lastElementChild;
+  if(on)s.scrollLeft=on.offsetLeft-s.offsetLeft-s.clientWidth/2+on.clientWidth/2;}
+function entryDirty(){var e=S.entry;if(!e)return false;
+  if(!e.orig) return !entryEmpty()||!!Number(e.cash);
+  return JSON.stringify(normVals(e.vals))!==JSON.stringify(normVals(e.orig.vals))||JSON.stringify(e.close)!==JSON.stringify(e.orig.close)||(Number(e.cash)||0)!==(Number(e.orig.cash)||0);}
+function normVals(v){var o={};Object.keys(v||{}).sort().forEach(function(id){var x=v[id]||{},y={},any=false;
+  Object.keys(x).sort().forEach(function(k){if(Number(x[k])){y[k]=Number(x[k]);any=true;}});if(any)o[id]=y;});return o;}
+function entryEmpty(){var e=S.entry;return !Object.keys(normVals(e.vals)).length&&!Object.keys(e.close||{}).length;}
+function leaveSheet(){
+  return '<div class="grab"></div><h2>Leave '+esc(pDay(S.entry.date))+' without saving?</h2><p class="sub">What you changed on this day has not been saved yet.</p>'
+   +'<button class="btn key" data-a="leaveSave">Save it first</button>'
+   +'<button class="btn line" data-a="leaveGo">Leave without saving</button>'
+   +'<button class="btn" data-a="shut">Stay here</button>';
+}
+
+/* ---------- sign-in ---------- */
+function showLogin(){
+  $('#tabbar').classList.add('hide');
+  $('#hT').textContent='Daily Stock Book';$('#hW').textContent='Sign in';
+  $('#back').style.display='none';
+  $('#view').innerHTML='<div class="card" style="max-width:420px;margin:20px auto"><p style="margin:0">Opening…</p></div>';
+  call('getLoginInfo').then(function(info){
+    S.login=info;S.screen='login';
+    $('#hT').textContent=info.shopName||'Daily Stock Book';
+    $('#view').innerHTML=loginHTML(info);$('#foot').innerHTML='';
+  }).catch(function(e){$('#view').innerHTML=msg('no',esc(e.message||e))+'<div class="gap"></div><button class="btn line" data-a="retryBoot">Try again</button>';});
+}
+function loginHTML(info){
+  var b='<div class="card" style="max-width:420px;margin:12px auto">';
+  if(info.setup){
+    b+='<p style="margin:0 0 4px;font-size:18px;font-weight:800">Set up your book</p><p class="who" style="margin:0 0 14px">You are the first person here, so you become the owner. You add the others later in More › People.</p>'
+     +fld('Your name','',tin('loginName','','e.g. Tee Jay'));
+  } else {
+    b+='<p style="margin:0 0 4px;font-size:18px;font-weight:800">Who is this?</p><p class="who" style="margin:0 0 14px">Each save shows who did it.</p>'
+     +fld('Your name','',selIn('loginName',S.loginName||info.names[0]||'',info.names.map(function(n){return {v:n,l:n};})));
+  }
+  b+=fld(info.setup?'Pick a 4-number PIN':'Your PIN','',
+      '<input class="inp pin" id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-f="loginPin" placeholder="••••">')
+   +'<button class="btn key" data-a="doLogin">'+(info.setup?'Start':'Sign in')+'</button>'
+   +(info.setup?'':'<p class="who" style="margin:12px 0 0">Forgot your PIN? The owner can set a new one in More › People.</p>')+'</div>';
+  return b;
+}
+function doLogin(){
+  var name=String(S.loginName||(S.login&&!S.login.setup&&S.login.names[0])||'').trim(),pin=String(S.loginPin||'').trim();
+  if(!name){fail('Type your name.');return;}
+  if(!/^\d{4}$/.test(pin)){fail('The PIN is 4 numbers.');return;}
+  busy(true,'Signing in…');
+  call('login',name,pin).then(function(r){
+    busy(false);S.token=r.token;S.loginPin='';
+    try{localStorage.setItem('dsb_token',r.token);}catch(e){}
+    boot();
+  }).catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function signedOut(why){
+  S.token='';try{localStorage.removeItem('dsb_token');}catch(e){}
+  if(why)setTimeout(function(){fail(why);},50);
+  showLogin();
+}
+function takeBoot(d){
+  S.user=d.user;S.shopName=d.shopName;S.items=d.items;S.stock=d.stock;S.kinds=d.kinds||[];
+  S.summary=d.summary||S.summary;S.today=d.today;S.sheetUrl=d.sheetUrl;S.closedDays=d.closedDays||[];
+  S.cashStart=Number(d.cashStart)||0;
+}
+
+/* ---------- the bottom bar (a side menu on a laptop) ---------- */
+var TABS=[['home','home','Home'],['entry','close','Close day'],['stock','stock','Stock'],['money','money','Money'],['more','more','More']];
+var TAB_OF={home:'home',entry:'entry',saved:'entry',stock:'stock',fix:'stock',money:'money',spend:'money',dash:'money',sellers:'money',given:'money',
+  cashlog:'money',budget:'money',planner:'money',sales:'money',reports:'money'};
+function renderTabs(){
+  var tb=$('#tabbar');if(S.screen==='login'){tb.classList.add('hide');return;}
+  tb.classList.remove('hide');
+  var cur=TAB_OF[S.screen]||'more';
+  tb.innerHTML='<div class="brandrow side-only"><span class="logo">'+ICON('book',18)+'</span><div>'+esc(S.shopName)+'<small>'+(S.user?esc(S.user.name):'')+'</small></div></div>'
+   +TABS.map(function(t){return '<button class="'+(cur===t[0]?'on':'')+'" data-a="tab" data-s="'+t[0]+'"'+(cur===t[0]?' aria-current="page"':'')+'>'+ICON(t[1],20)+'<span>'+t[2]+'</span></button>';}).join('');
+}
+
+/* ---------- More ---------- */
+function vMore(){
+  var own=S.user&&S.user.role==='Owner';
+  var b='<div class="cols2"><div><p class="lede" style="margin-top:4px">Set up</p><div class="nav">'
+   +navRow('go:brands','tag','Brands and prices','costs, prices, never drop below')
+   +navRow('go:kinds','bill','Expense types','your own list')
+   +navRow('go:bills','calc','Monthly bills','a yardstick')
+   +navRow('go:fix','fix','Fix a balance','correct an earlier count')
+   +navRow('shopname','shop','Shop name','tap to change it',esc(S.shopName))
+   +(own?navRow('openPeople','people','People','who can sign in, PINs'):navRow('openPeople','people','People','who uses the app'))
+   +'</div></div><div><p class="lede" style="margin-top:4px">Keep safe</p><div class="nav">'
+   +navRow('openBackup','save','Backup','a copy of the Sheet every week')
+   +navRow('openChanges','hist','Changes','every change, with undo')
+   +navRow('openReports','pdf','Monthly and yearly report','a PDF of everything')
+   +navRow('go:data','sheet','Your data','the Google Sheet')
+   +'</div><p class="lede">This phone</p><div class="nav">'
+   +navRow('go:look','palette','Look','Night Shop or Ledger, dark or light')
+   +navRow('openAlerts','bell','Phone alerts','what to be told and when')
+   +navRow('go:guide','help','How to use this','')
+   +navRow('logout','key','Sign out',S.user?'signed in as '+S.user.name:'')
+   +'</div></div></div>';
+  return {t:'More',w:S.user?'signed in as '+S.user.name:'',b:b,f:'Build '+esc(DSB_BUILD)};
+}
+
+/* ---------- the cash book ---------- */
+function monthList(){var ks={};Object.keys(S.summary.months||{}).forEach(function(k){ks[k]=1;});
+  (S.spend||[]).forEach(function(s){ks[mKey(s.date)]=1;});(S.cash||[]).forEach(function(c){ks[mKey(c.date)]=1;});
+  ks[mKey(todayISO())]=1;return Object.keys(ks).filter(Boolean).sort();}
+function monthMoney(mk){
+  var m=(S.summary.months||{})[mk]||{},o={cash:Number(m.cash)||0,stock:Number(m.stock)||0,spend:spendIn(mk),house:0,other:0,put:0};
+  (S.cash||[]).forEach(function(c){if(mKey(c.date)!==mk)return;var a=Number(c.amount)||0;
+    if(c.dir==='in')o.put+=a;else if(c.purpose==='house')o.house+=a;else o.other+=a;});
+  o.net=o.cash-o.stock-o.spend-o.house-o.other+o.put;return o;
+}
+/** mk null = everything; otherwise opening at the start of that month and the month itself. */
+function cashBook(mk){
+  var ms=monthList(),open=Number(S.cashStart)||0,cur=mKey(todayISO()),res={};
+  ms.forEach(function(k){if(mk&&k<mk)open+=monthMoney(k).net;});
+  if(!mk){var tot=open;ms.forEach(function(k){tot+=monthMoney(k).net;});
+    return {left:tot,houseMonth:monthMoney(cur).house};}
+  res=monthMoney(mk);res.open=open;res.left=open+res.net;return res;
+}
+function vMoney(){
+  var mk=S.cbMonth||mKey(todayISO()),m=cashBook(mk),all=cashBook(null),ms=monthList();
+  var lines=(S.cash||[]).filter(function(c){return mKey(c.date)===mk;}).sort(function(a,b){return a.date<b.date?1:-1;});
+  var b='<div class="hg"><div>'
+   +heroBox('Money left in the shop',all.left,all.left<0?'bad':'good',
+     (all.houseMonth>0?'The house has taken <b>'+gh(all.houseMonth)+'</b> this month. ':'')+'Cash counted from sales, less everything paid or taken out.')
+   +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+   +'<button class="btn key" style="margin:0" data-a="cashOut">'+ICON('out',18)+'Take money out</button>'
+   +'<button class="btn line" style="margin:0" data-a="cashIn">'+ICON('inn',18)+'Put money in</button></div>'
+   +'<p class="lede">'+esc(pMonth(mk))+'</p>'
+   +(ms.length>1?selIn('cbMonth',mk,ms.slice().reverse().map(function(k){return {v:k,l:pMonth(k)};}))+'<div class="gap"></div>':'')
+   +'<div class="card">'
+   +'<div class="cb"><span>In the shop at the start of '+esc(pMonth(mk).split(' ')[0])+'</span><b>'+gh(m.open)+'</b></div>'
+   +'<div class="cb"><span>Cash counted from sales</span><b class="good">+'+gh(m.cash)+'</b></div>'
+   +'<div class="cb"><span>Stock bought (deliveries)</span><b class="bad">−'+gh(m.stock)+'</b></div>'
+   +'<div class="cb"><span>Shop expenses</span><b class="bad">−'+gh(m.spend)+'</b></div>'
+   +'<div class="cb"><span>Taken for the house</span><b class="bad">−'+gh(m.house)+'</b></div>'
+   +(m.other?'<div class="cb"><span>Taken for other things</span><b class="bad">−'+gh(m.other)+'</b></div>':'')
+   +(m.put?'<div class="cb"><span>Money put in</span><b class="good">+'+gh(m.put)+'</b></div>':'')
+   +'<div class="cb tot"><span>Left at the end</span><b>'+gh(m.left)+'</b></div></div>'
+   +'<p class="who" style="margin:8px 2px 0">Deliveries count as stock bought by themselves, from Close the day. Use Put money in when someone adds cash, or pays for stock from their own pocket.</p>'
+   +'</div><div>'
+   +'<p class="lede" style="margin-top:4px">Money taken out or put in, '+esc(pMonth(mk))+'</p>'
+   +(lines.length?lines.map(function(c){var what=c.dir==='in'?'Put in':(c.purpose==='house'?'For the house':'Something else');
+      return '<div class="line"><i class="tag" style="background:var(--'+(c.dir==='in'?'money':'warm')+')"></i><span class="bod"><span class="ttl">'+esc(c.note||what)+'</span>'
+       +'<span class="sub">'+esc(what)+' · '+esc(pDay(c.date))+(c.by?' · '+whoHTML(c.by):'')+'</span></span>'
+       +'<span class="amt '+(c.dir==='in'?'good':'warn')+'">'+(c.dir==='in'?'+':'−')+gh(c.amount)+'</span>'
+       +'<button class="x" data-a="delCash" data-id="'+esc(c.id)+'" aria-label="Remove">×</button></div>';}).join('')
+     :'<div class="empty">Nothing taken out this month.</div>')
+   +'<p class="lede">More about money</p><div class="nav">'
+   +navRow('go:spend','bill','Expenses','money paid out for the shop',gh(spendIn(mk)))
+   +navRow('openSales','chart','Sales graph','day, week, month')
+   +navRow('openDash','dash','How the shop is doing','profit, best sellers')
+   +navRow('openCash','check','The cash check','day by day')
+   +navRow('openBudget','calc','Budget','would the shop make money?')
+   +navRow('openReports','pdf','Monthly and yearly report','a PDF of everything')
+   +navRow('cashStart','money','Money in the shop at the start',gh(S.cashStart))
+   +'</div></div></div>';
+  return {t:'Money',w:'cash book',back:'home',b:b,f:S.restLoaded?'':'The cash book is still loading.'};
+}
+function cashSheet(){
+  var d=S.cashDraft,isIn=d.dir==='in';
+  return '<div class="grab"></div><h2>'+(isIn?'Put money in':'Take money out')+'</h2><p class="sub">'+(isIn?'Cash added to the shop.':'Cash that left the shop’s money.')+'</p>'
+   +(isIn?'':'<p class="lede" style="margin-top:0">What is it for?</p><div class="seg">'
+     +'<button class="'+(d.purpose==='house'?'on':'')+'" data-a="cashP" data-v="house">For the house</button>'
+     +'<button class="'+(d.purpose==='expense'?'on':'')+'" data-a="cashP" data-v="expense">Shop expense</button>'
+     +'<button class="'+(d.purpose==='other'?'on':'')+'" data-a="cashP" data-v="other">Something else</button></div>')
+   +(d.purpose==='expense'&&!isIn?fld('Expense type','It is saved under Expenses, so it counts against the shop.',selIn('cashDraft.kind',d.kind,S.kinds.filter(function(k){return k.active;}).map(function(k){return {v:k.name,l:k.name};}))):'')
+   +fld('How much','',tin('cashDraft.amount',d.amount,'0.00','decimal'))
+   +fld('When','',dateIn('cashDraft.date',d.date))
+   +fld('Note',isIn?'e.g. from my pocket for stock':'e.g. food for the week',tin('cashDraft.note',d.note,''))
+   +'<p class="who" style="margin:-6px 0 14px">Saved as '+whoHTML(S.user?S.user.name:'')+'.</p>'
+   +'<button class="btn key" data-a="saveCash">Save</button><button class="btn line" data-a="shut">Cancel</button>';
+}
+function doSaveCash(){
+  var d=S.cashDraft,amt=Number(d.amount)||0;
+  if(!(amt>0)){fail('Type how much.');return;}
+  busy(true);
+  if(d.dir!=='in'&&d.purpose==='expense'){
+    if(!d.kind){busy(false);fail('Add an expense type first, in More › Expense types.');return;}
+    var e={id:uid(),date:d.date,kind:d.kind,amount:amt,note:d.note||''};
+    call('addSpend',e).then(function(){busy(false);e.by=S.user?S.user.name:'';S.spend.push(e);S.cashDraft=null;shut();toast('Saved under Expenses.');render();})
+      .catch(function(x){busy(false);fail(x.message||String(x));});
+    return;
+  }
+  call('addCash',{date:d.date,dir:d.dir,purpose:d.purpose,amount:amt,note:d.note||''}).then(function(row){
+    busy(false);S.cash.push(row);S.cashDraft=null;shut();toast('Saved. Money left in the shop is updated.');render();
+  }).catch(function(x){busy(false);fail(x.message||String(x));});
+}
+function startSheet(){
+  return '<div class="grab"></div><h2>Money in the shop at the start</h2><p class="sub">The cash the shop had before the first day you recorded. The cash book counts on from here.</p>'
+   +tin('cashStartDraft',S.cashStartDraft,'0.00','decimal')
+   +'<div class="gap"></div><button class="btn key" data-a="saveCashStart">Save</button><button class="btn line" data-a="shut">Cancel</button>';
+}
+
+/* ---------- the sales graph ---------- */
+function weekSales(){
+  var t=todayISO(),now=0,prev=0,m=S.daySales||{};
+  for(var i=0;i<7;i++){now+=m[addDays(t,-i)]||0;prev+=m[addDays(t,-7-i)]||0;}
+  return {now:now,prev:prev};
+}
+function vSales(){
+  var mode=S.salesMode||'day',t=todayISO(),m=S.daySales||{},sv=savedSet(),data=[],labels=[],prevSum=0;
+  if(mode==='day'){
+    for(var i=13;i>=0;i--){var d=addDays(t,-i);data.push({v:m[d]||0,miss:!sv[d]});labels.push(String(new Date(d+'T12:00:00').getDate()));}
+    for(var j=14;j<28;j++)prevSum+=m[addDays(t,-j)]||0;
+  } else if(mode==='week'){
+    var dow=(new Date(t+'T12:00:00').getDay()+6)%7,mon=addDays(t,-dow);
+    for(var w=7;w>=0;w--){var s=addDays(mon,-7*w),tot=0;for(var k=0;k<7;k++)tot+=m[addDays(s,k)]||0;
+      data.push({v:tot,miss:false});var sd=new Date(s+'T12:00:00');labels.push(sd.getDate()+' '+MON[sd.getMonth()]);}
+    var ps=addDays(mon,-56);for(var q=0;q<56;q++)prevSum+=m[addDays(ps,q)]||0;
+  } else {
+    var ms=S.summary.months||{},cur=new Date(t+'T12:00:00');
+    for(var x=11;x>=0;x--){var dd=new Date(cur.getFullYear(),cur.getMonth()-x,1),key=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0');
+      data.push({v:(ms[key]||{}).revenue||0,miss:!ms[key]});labels.push(MON[dd.getMonth()]);}
+    for(var y=23;y>=12;y--){var de=new Date(cur.getFullYear(),cur.getMonth()-y,1),k2=de.getFullYear()+'-'+String(de.getMonth()+1).padStart(2,'0');prevSum+=(ms[k2]||{}).revenue||0;}
+  }
+  var sum=data.reduce(function(a,b){return a+b.v;},0),mx=Math.max.apply(null,data.map(function(x){return x.v;}).concat([1]));
+  var chg=prevSum>0?Math.round((sum-prevSum)/prevSum*100):null;
+  var b='<div class="hg"><div><div class="seg">'+[['day','Day'],['week','Week'],['month','Month']].map(function(o){
+      return '<button class="'+(mode===o[0]?'on':'')+'" data-a="salesMode" data-v="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div>'
+   +'<div class="card"><p class="cap" style="margin:0;color:var(--dim);font-size:13px;font-weight:700">'+(mode==='day'?'Last 14 days':mode==='week'?'Last 8 weeks':'Last 12 months')+'</p>'
+   +'<p class="num" style="margin:2px 0 4px;font-size:32px;font-weight:800">'+gh(sum)+'</p>'
+   +(chg!==null?'<p style="margin:0 0 6px;font-weight:700" class="'+(chg>=0?'good':'bad')+'">'+(chg>=0?'Up ':'Down ')+Math.abs(chg)+'% on the '+(mode==='day'?'14 days':mode==='week'?'8 weeks':'12 months')+' before</p>':'<p class="who" style="margin:0 0 6px">Nothing to compare with yet.</p>')
+   +'<div class="gbar">'+data.map(function(x){return '<div><i class="'+(x.miss&&!x.v?'miss':'')+'" style="height:'+(x.v?Math.max(3,x.v/mx*100):4)+'%" title="'+esc(gh(x.v))+'"></i></div>';}).join('')+'</div>'
+   +'<div class="gx">'+labels.map(function(l){return '<span>'+esc(l)+'</span>';}).join('')+'</div>'
+   +(mode==='day'?'<p class="who" style="margin:8px 0 0">Grey bars are days not filed or the shop was closed.</p>':'')+'</div></div><div>';
+  // best days of the week: average sales on saved days in the last 90 days
+  var wsum=[0,0,0,0,0,0,0],wn=[0,0,0,0,0,0,0];
+  (S.days||[]).forEach(function(d){if(dayGap(d.date,t)>90)return;var w=new Date(d.date+'T12:00:00').getDay();wsum[w]+=d.revenue;wn[w]++;});
+  var avg=wsum.map(function(s,i){return {d:WDL[i],v:wn[i]?s/wn[i]:0};}).filter(function(x){return x.v>0;}).sort(function(a,c){return c.v-a.v;});
+  var am=avg.length?avg[0].v:1;
+  b+='<p class="lede" style="margin-top:4px">Best days of the week</p><div class="card">'
+   +(avg.length?avg.map(function(x){return '<div class="hb"><span>'+x.d+'</span><i><i style="width:'+Math.round(x.v/am*100)+'%"></i></i><b>'+gh(x.v)+'</b></div>';}).join('')
+     +'<p class="who" style="margin:6px 0 0">Average sales on the days filed in the last 90 days.</p>':'<p class="who" style="margin:0">Not enough days filed yet.</p>')+'</div>';
+  var st2=S.monthStats&&S.statsFor===mKey(t)?S.monthStats.items:null;
+  if(st2){var rows=Object.keys(st2).map(function(id){return st2[id];}).filter(function(r){return r.revenue>0;}).sort(function(a,c){return c.revenue-a.revenue;});
+    var tot=rows.reduce(function(a,r){return a+r.revenue;},0)||1,show=rows.slice(0,5),rest=rows.slice(5).reduce(function(a,r){return a+r.revenue;},0);
+    if(rest>0)show=show.concat([{name:'Others',revenue:rest}]);
+    b+='<p class="lede">Brands that carry the shop, '+esc(pMonth(mKey(t)))+'</p><div class="card">'
+     +(show.length?show.map(function(r){var p=Math.round(r.revenue/tot*100);return '<div class="hb"><span>'+esc(r.name)+'</span><i><i style="width:'+p+'%"></i></i><b>'+p+'%</b></div>';}).join('')
+       :'<p class="who" style="margin:0">No sales booked this month yet.</p>')+'</div>';
+  }
+  b+='</div></div>';
+  return {t:'Sales graph',w:'how the business is doing',back:'money',b:b};
+}
+function openSales(){
+  var mk=mKey(todayISO());
+  busy(true,'Loading…');
+  var p1=S.daysLoaded?Promise.resolve(S.days):call('getDays');
+  var p2=(S.statsFor===mk&&S.monthStats)?Promise.resolve(S.monthStats):call('getMonthStats',mk);
+  Promise.all([p1,p2]).then(function(r){busy(false);
+    S.days=r[0]||[];S.daysLoaded=true;S.monthStats=r[1];S.statsFor=mk;buildDaySales();go('sales');})
+    .catch(function(e){busy(false);fail(e.message||String(e));});
+}
+function buildDaySales(){var m={};(S.days||[]).forEach(function(d){m[d.date]=d.revenue;});S.daySales=m;}
+
+/* ---------- fix a balance ---------- */
+function vFix(){
+  var f=S.fix,t=todayISO();
+  if(!f){S.fix=f={date:t,when:'end',vals:{},reason:'',note:'',pack:null};}
+  var isNow=f.date===t&&f.when==='end';
+  if(!isNow&&!f.pack){loadFixPack();return {t:'Fix a balance',back:'more',b:'<div class="card">Opening '+esc(pDay(f.date))+'…</div>'};}
+  var base=function(id){if(isNow){var s=st(id);return {bulk:s.bulkUnits,fridge:s.fridgeOpen};}var o=(f.pack.open||{})[id]||{};return {bulk:Number(o.bulkUnits)||0,fridge:Number(o.openBefore)||0};};
+  var b=msg('hm','This changes counts only. No sale, no money, no profit change. Use it when the app’s count is out of step with what is really there.')
+   +'<div class="gap"></div>'
+   +fld('Which day','',dateIn('fix.date',f.date))
+   +'<div class="seg"><button class="'+(isNow?'on':'')+'" data-a="fixWhen" data-v="end"'+(f.date!==t?' disabled':'')+'>Right now</button><button class="'+(!isNow?'on':'')+'" data-a="fixWhen" data-v="start">At the start of the day</button></div>'
+   +'<p class="who" style="margin:-6px 2px 12px">'+(isNow?'After everything filed today.':'Before anything that day was sold. The days after it move by the same amount.')+'</p>';
+  b+=active().map(function(i){var bs=base(i.id),v=f.vals[i.id]||{},u=esc(i.bulkUnit.toLowerCase());
+    var bv=v.bulk===undefined||v.bulk===''?'':v.bulk,fv=v.fridge===undefined||v.fridge===''?'':v.fridge;
+    return '<div class="card" style="margin-bottom:8px"><p style="margin:0 0 10px;font-size:16px;font-weight:800">'+esc(i.name)+'</p>'
+     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'
+     +fld('On the shelf ('+u+'s)','The app says '+bs.bulk,tin('fix.vals.'+i.id+'.bulk',bv,String(bs.bulk),'numeric'))
+     +fld('Open in the fridge (pieces)','The app says '+bs.fridge,tin('fix.vals.'+i.id+'.fridge',fv,String(bs.fridge),'numeric'))
+     +'</div></div>';}).join('');
+  b+=fld('Why?','Shows in the stock history.',selIn('fix.reason',f.reason,[{v:'',l:'Pick a reason'},{v:'Counted the shelf, it was different',l:'Counted the shelf, it was different'},
+      {v:'Typed the wrong number before',l:'Typed the wrong number before'},{v:'Damaged or spoilt',l:'Damaged or spoilt'},{v:'Counting the fridge for the first time',l:'Counting the fridge for the first time'},{v:'Other',l:'Other'}]))
+   +fld('Note','Optional.',tin('fix.note',f.note,''))
+   +'<button class="btn key" data-a="saveFix">Save the balance fix</button>';
+  return {t:'Fix a balance',w:isNow?'right now':pDay(f.date),back:'more',b:b};
+}
+function loadFixPack(){
+  var f=S.fix;call('getDayPack',f.date).then(function(p){if(S.fix===f){f.pack=p;render();}}).catch(function(e){fail(e.message||String(e));});
+}
+function doSaveFix(){
+  var f=S.fix,items=[];
+  Object.keys(f.vals).forEach(function(id){var v=f.vals[id]||{};var b=String(v.bulk==null?'':v.bulk).trim(),fr=String(v.fridge==null?'':v.fridge).trim();
+    if(b!==''||fr!=='')items.push({id:id,bulk:b===''?'':Number(b)||0,fridge:fr===''?'':Number(fr)||0});});
+  if(!items.length){fail('Change at least one count.');return;}
+  if(!f.reason){fail('Pick a reason.');return;}
+  busy(true);
+  call('saveCorrection',{date:f.date,when:f.date===todayISO()&&f.when==='end'?'end':'start',items:items,reason:f.reason+(f.note?': '+f.note:'')}).then(function(r){
+    busy(false);S.stock=r.stock;S.summary=r.summary||S.summary;S.today=null;S.fix=null;toast('Balance fixed. No money moved.'+(r.replayed?' '+r.replayed+' later day(s) worked out again.':''));go('stock');
+  }).catch(function(e){busy(false);fail(e.message||String(e));});
+}
+
+/* ---------- changes, with undo ---------- */
+function vChanges(){
+  var list=S.changes||[];
+  var b=msg('','Every change to a saved day, every balance fix and every removed line is kept in the Changes tab of the Sheet. A changed day can be put back as it was.')+'<div class="gap"></div>';
+  b+=list.length?list.map(function(c){
+    return '<div class="line"><span class="bod"><span class="ttl">'+esc(c.what)+(c.date?' · '+esc(pDay(c.date)):'')+'</span>'
+     +'<span class="sub">'+esc(c.detail||'')+'</span><span class="sub">'+whoHTML(c.by)+' · '+esc(String(c.at).slice(0,16).replace('T',' '))+'</span></span>'
+     +(c.canUndo?'<button class="btn line sm" style="width:auto;margin:0" data-a="undoChange" data-id="'+esc(c.id)+'">Undo</button>':'')+'</div>';}).join('')
+   :'<div class="empty">No changes yet.</div>';
+  return {t:'Changes',w:'with undo',back:'more',b:b};
+}
+
+/* ---------- people ---------- */
+function vPeople(){
+  var own=S.user&&S.user.role==='Owner',ps=S.people||[];
+  var b=ps.map(function(p){
+    return '<div class="line"><span class="bod"><span class="ttl">'+whoHTML(p.name)+'</span><span class="sub">'+esc(p.role)+(p.active?'':' · stopped')+'</span></span>'
+     +(own&&p.name!==S.user.name?'<button class="btn line sm" style="width:auto;margin:0" data-a="personToggle" data-n="'+esc(p.name)+'" data-v="'+(p.active?'0':'1')+'">'+(p.active?'Stop':'Allow')+'</button>':'')+'</div>';}).join('');
+  if(own){
+    var d=S.personDraft||{name:'',pin:''};
+    b+='<p class="lede">Add someone, or give someone a new PIN</p><div class="card">'
+     +fld('Name','Type an existing name to change their PIN.',tin('personDraft.name',d.name,'e.g. Esi'))
+     +fld('4-number PIN','',tin('personDraft.pin',d.pin,'','numeric'))
+     +'<button class="btn key" data-a="savePerson">Save</button></div>';
+  } else b+='<div class="gap"></div>'+msg('','Only the owner can add people or change PINs.');
+  return {t:'People',w:'who can sign in',back:'more',b:b};
+}
+
+/* ---------- backup ---------- */
+function vBackup(){
+  var i=S.backup||{};
+  var b='<div class="card"><div class="cb"><span>Last backup</span><b>'+(i.last?esc(String(i.last).slice(0,16).replace('T',' ')):'none yet')+'</b></div>'
+   +'<div class="cb"><span>Every week</span><b>'+(i.weekly?'on, Sundays about 6 am':'not set yet')+'</b></div>'
+   +'<div class="cb"><span>Copies kept</span><b>last '+(i.keep||8)+'</b></div></div><div class="gap"></div>'
+   +(i.weekly?'':msg('hm','The weekly backup starts once setupApp has been run in the Apps Script editor (the README says how).')+'<div class="gap"></div>')
+   +'<button class="btn key" data-a="backupNow">'+ICON('save',18)+'Back up now</button>'
+   +(i.folderUrl?'<a class="btn line" href="'+esc(i.folderUrl)+'" target="_blank" rel="noopener">Open the backups folder</a>':'')
+   +'<div class="gap"></div>'+msg('','Each backup is an ordinary Google Sheet in the "Daily Stock Book Backups" folder of your Drive. Open one any time to read it.');
+  return {t:'Backup',w:'a copy every week',back:'more',b:b};
+}
+
+/* ---------- reports ---------- */
+function vReports(){
+  var ms=monthList().slice().reverse(),ys={};ms.forEach(function(m){ys[m.slice(0,4)]=1;});
+  var b=msg('','A PDF of everything for a month or a year: sales, profit, expenses, money taken out, given out, best sellers, day by day. It is saved in the "Daily Stock Book Reports" folder of your Drive.')+'<div class="gap"></div>'
+   +'<p class="lede">A month</p>'+selIn('repMonth',S.repMonth||ms[0],ms.map(function(m){return {v:m,l:pMonth(m)};}))
+   +'<div class="gap"></div><button class="btn key" data-a="makeReport" data-k="month">Make the '+esc(pMonth(S.repMonth||ms[0]))+' report</button>'
+   +'<p class="lede">A year</p>'+selIn('repYear',S.repYear||Object.keys(ys).sort().reverse()[0],Object.keys(ys).sort().reverse().map(function(y){return {v:y,l:y};}))
+   +'<div class="gap"></div><button class="btn line" data-a="makeReport" data-k="year">Make the '+esc(S.repYear||Object.keys(ys).sort().reverse()[0])+' report</button>'
+   +(S.repLink?'<div class="gap"></div>'+msg('ok','<b>Ready:</b> '+esc(S.repLink.name)+'<div class="gap"></div><a class="btn key" href="'+esc(S.repLink.url)+'" target="_blank" rel="noopener">Open the PDF</a>'):'');
+  return {t:'Reports',w:'monthly and yearly PDF',back:'money',b:b};
+}
+
+/* ---------- phone alerts (Firebase), as in the other apps ---------- */
+var PUSH_K={on:'dsb_push_on',tok:'dsb_push_tok'};
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
+function pushIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent);}
+function pushHome(){return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;}
+function pushCan(){return 'serviceWorker' in navigator&&'Notification' in window&&'PushManager' in window;}
+function pushScript(src){return new Promise(function(res,rej){var s=document.createElement('script');s.src=src;s.onload=res;s.onerror=function(){rej(new Error('Could not load the alerts helper. Check your signal.'));};document.head.appendChild(s);});}
+function pushDevice(){var u=navigator.userAgent;return (/Android/.test(u)?'Android':pushIOS()?'iPhone':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Browser')+' · '+(/Edg\//.test(u)?'Edge':/Chrome\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':/Firefox\//.test(u)?'Firefox':'browser');}
+function hourOpts(){var o=[];for(var h=0;h<24;h++)o.push({v:String(h),l:(h%12||12)+':00 '+(h<12?'am':'pm')});return o;}
+function vAlerts(){
+  var c=S.pushCfg,on=store(PUSH_K.on)==='on',own=S.user&&S.user.role==='Owner';
+  var b='';
+  if(window.__IN_GAS) b+=msg('hm','Phone alerts arrive in the app opened from its GitHub link (the one on your home screen). You can still set the times here.')+'<div class="gap"></div>';
+  else if(pushIOS()&&!pushHome()) b+=msg('hm','On iPhone, alerts work once the app is on your Home Screen: tap Share, then Add to Home Screen, and open it from there.')+'<div class="gap"></div>';
+  else if(!pushCan()) b+=msg('hm','This browser cannot show alerts. Use Chrome on Android, or the Home Screen app on iPhone.')+'<div class="gap"></div>';
+  if(!c){b+='<div class="card">Checking…</div>';return {t:'Phone alerts',w:'this phone',back:'more',b:b};}
+  var ah=S.alertDraft||{eh:String(c.eveningHour),mh:String(c.morningHour)};S.alertDraft=ah;
+  b+='<p class="lede" style="margin-top:4px">When to remind</p><div class="card">'
+   +fld('Time to close the shop','Everyone with alerts on gets "Close the day" at this time, if today is not saved yet.',own?selIn('alertDraft.eh',ah.eh,hourOpts()):'<b>'+esc(hourOpts()[c.eveningHour].l)+'</b>')
+   +fld('Morning check','Low stock, the fridge open two weeks, and yesterday not filed.',own?selIn('alertDraft.mh',ah.mh,hourOpts()):'<b>'+esc(hourOpts()[c.morningHour].l)+'</b>')
+   +(own?'<button class="btn key" data-a="saveAlertHours">Save the times</button>':'<p class="who" style="margin:0">Only the owner can change the times.</p>')+'</div>';
+  if(!window.__IN_GAS&&pushCan()&&!(pushIOS()&&!pushHome())){
+    if(!c.ready) b+='<div class="gap"></div>'+msg('hm','Phone alerts are not set up yet. The owner follows FIREBASE-GUIDE.md once, then everyone can turn them on here.');
+    else {
+      b+='<p class="lede">This phone</p><div class="card"><p style="margin:0 0 6px;font-size:17px;font-weight:800">'+(on?'Alerts are on for this phone':'Alerts are off for this phone')+'</p>'
+       +'<p class="who" style="margin:0 0 12px">'+(c.on?'You will be told:':'The owner has paused all alerts for now.')+'</p>'
+       +(c.kinds||[]).map(function(k){return '<div class="cb"><span>'+esc(k.text)+'</span><b>'+esc(k.at)+'</b></div>';}).join('')+'</div><div class="gap"></div>'
+       +(on?'<button class="btn line" data-a="pushTest">Send a test</button><button class="btn warnline" data-a="pushOff">Turn off on this phone</button>'
+           :'<button class="btn key" data-a="pushOnBtn">Turn on alerts</button>');
+    }
+  }
+  return {t:'Phone alerts',w:'times and this phone',back:'more',b:b};
+}
+function pushTurnOn(){
+  if(!pushCan()){fail('This browser cannot show alerts.');return;}
+  var cfg=S.pushCfg;if(!cfg||!cfg.ready){fail('Phone alerts are not set up yet.');return;}
+  busy(true,'Turning on…');
+  Notification.requestPermission().then(function(p){
+    if(p!=='granted') throw new Error('Alerts were not allowed. You can allow them later in your phone’s settings.');
+    var V='https://www.gstatic.com/firebasejs/10.12.5/';
+    return pushScript(V+'firebase-app-compat.js').then(function(){return pushScript(V+'firebase-messaging-compat.js');});
+  }).then(function(){
+    if(!firebase.apps.length) firebase.initializeApp(cfg.config);
+    return navigator.serviceWorker.getRegistration().then(function(reg){return reg||navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});});
+  }).then(function(reg){
+    return navigator.serviceWorker.ready.then(function(){return firebase.messaging().getToken({vapidKey:cfg.vapid,serviceWorkerRegistration:reg});});
+  }).then(function(tok){
+    if(!tok) throw new Error('The phone gave no address for alerts. Try again.');
+    return call('pushSave',tok,pushDevice()).then(function(){store(PUSH_K.on,'on');store(PUSH_K.tok,tok);});
+  }).then(function(){busy(false);toast('Phone alerts are on');render();})
+   .catch(function(e){busy(false);fail((e&&e.message)||String(e));});
+}
+
+/* ---------- small helpers ---------- */
+function toast(m){var t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},3600);}
+function openFromUrl(u){try{var p=new URL(u,location.href).searchParams;if(p.get('go')==='entry')startEntry(todayISO());else if(p.get('go')==='day'&&p.get('d'))startEntry(p.get('d'));else if(p.get('go')==='stock')go('stock');}catch(e){}}
+function runThen(fnName,args,ok,label){busy(true,label||'Saving…');call.apply(null,[fnName].concat(args||[])).then(function(r){busy(false);ok(r);}).catch(function(e){busy(false);fail(e.message||String(e));});}
+
+/* the new screens */
+VIEWS.more=vMore;VIEWS.money=vMoney;VIEWS.sales=vSales;VIEWS.fix=vFix;VIEWS.changes=vChanges;VIEWS.people=vPeople;
+VIEWS.backup=vBackup;VIEWS.reports=vReports;VIEWS.alerts=vAlerts;VIEWS.recount=vFix;
+
+/* the new buttons */
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-a]');if(!el)return;
+  var a=el.getAttribute('data-a');
+  if(a==='tab'){shut();var s=el.getAttribute('data-s');if(s==='entry')startEntry(S.entry?S.entry.date:todayISO());else go(s);return;}
+  if(a==='doLogin'){doLogin();return;}
+  if(a==='retryBoot'){boot();return;}
+  if(a==='logout'){var tk=S.token;call('logout').catch(function(){});S.token='';try{localStorage.removeItem('dsb_token');}catch(x){}showLogin();return;}
+  if(a==='closedDay'){var d=el.getAttribute('data-d');runThen('markClosed',[d,true],function(list){S.closedDays=list;toast(pDay(d)+' marked as closed.');if(S.screen==='entry'&&S.entry&&S.entry.date===d)render();else go('home');});return;}
+  if(a==='openDayAgain'){var d2=el.getAttribute('data-d');
+    if((S.closedDays||[]).indexOf(d2)>=0&&!(S.entry&&S.entry.existing)){runThen('markClosed',[d2,false],function(list){S.closedDays=list;render();});return;}
+    startEntry(d2,true);return;}
+  if(a==='leaveSave'){shut();var pd=S.pendingDate;doSaveDay();S.pendingDate=null;return;}
+  if(a==='leaveGo'){shut();var p2=S.pendingDate;S.pendingDate=null;startEntry(p2,true);return;}
+  if(a==='showAllDays'){S.showAllDays=true;render();return;}
+  if(a==='openSales'){openSales();return;}
+  if(a==='salesMode'){S.salesMode=el.getAttribute('data-v');render();return;}
+  if(a==='cashOut'||a==='cashIn'){var k0=S.kinds.filter(function(k){return k.active;})[0];
+    S.cashDraft={dir:a==='cashIn'?'in':'out',purpose:'house',amount:'',date:todayISO(),note:'',kind:k0?k0.name:''};openSheet(cashSheet());return;}
+  if(a==='cashP'){S.cashDraft.purpose=el.getAttribute('data-v');openSheet(cashSheet());return;}
+  if(a==='saveCash'){doSaveCash();return;}
+  if(a==='delCash'){var cid=el.getAttribute('data-id');runThen('deleteCash',[cid],function(){S.cash=S.cash.filter(function(c){return c.id!==cid;});render();});return;}
+  if(a==='cashStart'){S.cashStartDraft=String(S.cashStart||'');openSheet(startSheet());return;}
+  if(a==='saveCashStart'){var v=Number(S.cashStartDraft)||0;runThen('saveCashStart',[v],function(){S.cashStart=v;shut();render();});return;}
+  if(a==='fixWhen'){S.fix.when=el.getAttribute('data-v');S.fix.vals={};if(S.fix.when==='start')S.fix.pack=null;render();return;}
+  if(a==='saveFix'){doSaveFix();return;}
+  if(a==='openChanges'){runThen('getChanges',[],function(r){S.changes=r||[];go('changes');},'Loading…');return;}
+  if(a==='undoChange'){runThen('undoChange',[el.getAttribute('data-id')],function(r){S.stock=r.stock;S.summary=r.summary||S.summary;S.today=null;S.daysLoaded=false;
+      toast('Put back as it was.'+(r.replayed?' '+r.replayed+' later day(s) worked out again.':''));call('getChanges').then(function(c){S.changes=c||[];render();});});return;}
+  if(a==='openPeople'){runThen('listPeople',[],function(r){S.people=r||[];S.personDraft={name:'',pin:''};go('people');},'Loading…');return;}
+  if(a==='savePerson'){var pd2=S.personDraft||{};runThen('savePerson',[{name:pd2.name,pin:pd2.pin}],function(r){S.people=r;S.personDraft={name:'',pin:''};toast('Saved.');render();});return;}
+  if(a==='personToggle'){runThen('savePerson',[{name:el.getAttribute('data-n'),active:el.getAttribute('data-v')==='1'}],function(r){S.people=r;render();});return;}
+  if(a==='openBackup'){runThen('backupInfo',[],function(r){S.backup=r;go('backup');},'Loading…');return;}
+  if(a==='backupNow'){runThen('backupNow',[],function(r){S.backup=Object.assign({},S.backup||{},{last:r.when,folderUrl:r.folderUrl});toast('Backup saved to your Drive.');render();},'Backing up…');return;}
+  if(a==='openReports'){S.repLink=null;go('reports');return;}
+  if(a==='makeReport'){var ms=monthList().slice().reverse(),key=el.getAttribute('data-k')==='year'?(S.repYear||ms[0].slice(0,4)):(S.repMonth||ms[0]);
+    runThen('makeReport',[key],function(r){S.repLink=r;render();},'Making the PDF…');return;}
+  if(a==='openAlerts'){S.pushCfg=null;go('alerts');call('pushConfig').then(function(c){S.pushCfg=c;if(S.screen==='alerts')render();}).catch(function(x){fail(x.message||String(x));});return;}
+  if(a==='pushOnBtn'){pushTurnOn();return;}
+  if(a==='saveAlertHours'){var dr=S.alertDraft||{};runThen('setAlertHours',[Number(dr.eh),Number(dr.mh)],function(c){S.pushCfg=c;S.alertDraft=null;toast('Saved. The close-the-day reminder comes at '+hourOpts()[c.eveningHour].l+'.');render();});return;}
+  if(a==='pushOff'){runThen('pushOn',[store(PUSH_K.tok),false],function(){store(PUSH_K.on,'off');toast('Phone alerts are off on this phone');render();});return;}
+  if(a==='pushTest'){runThen('pushTest',[store(PUSH_K.tok)],function(){toast('Sent. It should arrive in a few seconds.');},'Sending…');return;}
+});
+document.addEventListener('change',function(e){
+  var el=e.target;
+  if(el.getAttribute&&el.getAttribute('data-a')==='pickDate'&&el.value){
+    if(S.screen==='fix'){S.fix.date=el.value;S.fix.pack=null;S.fix.vals={};render();return;}
+    startEntry(el.value);return;}
+  var f=el.getAttribute&&el.getAttribute('data-f');
+  if(f==='cbMonth'){S.cbMonth=el.value;render();return;}
+  if(f==='fix.date'){if(el.value>todayISO()){fail('That day has not happened yet.');return;}S.fix.pack=null;S.fix.vals={};if(el.value!==todayISO())S.fix.when='start';render();return;}
+  if(f==='repMonth'||f==='repYear'){S.repLink=null;render();return;}
+  if(f==='loginName'){S.loginName=el.value;return;}
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.target&&e.target.id==='pinIn'){doLogin();}
+  if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'&&e.target.getAttribute('data-a')){e.preventDefault();e.target.click();}
+});
+
+applyLook();
+try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyLook);}catch(e){}
+boot();
+</script>
+</body>
+</html>
