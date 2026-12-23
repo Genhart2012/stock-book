@@ -7,7 +7,7 @@
 <title>Daily Stock Book</title>
 <script>
 /* Build name: the same in Code.gs. preDeployCheck compares them. */
-var DSB_BUILD = 'DAILY STOCK BOOK 2026-12-22B';
+var DSB_BUILD = 'DAILY STOCK BOOK 2026-12-23 REPORTS';
 /* Inside Apps Script the page runs on googleusercontent.com; on GitHub it does not. */
 window.__IN_GAS = /\.googleusercontent\.com$/.test(location.hostname);
 </script>
@@ -455,7 +455,7 @@ var GUIDE=[
  {id:'safe',t:'Backups, reports and sign-in',b:[
   'Each person signs in once on their phone with their name and a 4-number PIN. The owner adds people under More, People.',
   'A copy of the whole Sheet goes into your Google Drive every week. More, Backup has Back up now for before a big change.',
-  'More, Monthly and yearly report makes a PDF of everything for a month or a year.',
+  'More, Monthly and yearly report makes a PDF of everything for a month or a year. Pick a design, tap Make PDF, then print, save or share it.',
   'Phone alerts: More, Phone alerts, in the app opened from its GitHub link. The owner sets the time for the close-the-day reminder there.']},
  {id:'price',t:'Changing a price',b:[
   'Change a price whenever you like. Days already saved never move.',
@@ -1890,7 +1890,7 @@ function vMore(){
    +'</div></div><div><p class="lede" style="margin-top:4px">Keep safe</p><div class="nav">'
    +navRow('openBackup','save','Backup','a copy of the Sheet every week')
    +navRow('openChanges','hist','Changes','every change, with undo')
-   +navRow('openReports','pdf','Monthly and yearly report','a PDF of everything')
+   +navRow('openReports','pdf','Monthly and yearly report','a PDF to print, save or share')
    +navRow('go:data','sheet','Your data','the Google Sheet')
    +'</div><p class="lede">This phone</p><div class="nav">'
    +navRow('go:look','palette','Look','Night Shop or Ledger, dark or light')
@@ -1954,7 +1954,7 @@ function vMoney(){
    +navRow('openDash','dash','How the shop is doing','profit, best sellers')
    +navRow('openCash','check','The cash check','day by day')
    +navRow('openBudget','calc','Budget','would the shop make money?')
-   +navRow('openReports','pdf','Monthly and yearly report','a PDF of everything')
+   +navRow('openReports','pdf','Monthly and yearly report','a PDF to print, save or share')
    +navRow('cashStart','money','Money in the shop at the start',gh(S.cashStart))
    +'</div></div></div>';
   return {t:'Money',w:'cash book',back:'home',b:b,f:S.restLoaded?'':'The cash book is still loading.'};
@@ -2138,16 +2138,134 @@ function vBackup(){
 }
 
 /* ---------- reports ---------- */
+function repKey(){var ms=monthList().slice().reverse();return S.repKind==='year'?(S.repYear||ms[0].slice(0,4)):(S.repMonth||ms[0]);}
+function repSeg(act,list,on){return '<div class="seg">'+list.map(function(o){return '<button data-a="'+act+'" data-v="'+o[0]+'" class="'+(on===o[0]?'on':'')+'" aria-pressed="'+(on===o[0])+'">'+o[1]+'</button>';}).join('')+'</div>';}
 function vReports(){
-  var ms=monthList().slice().reverse(),ys={};ms.forEach(function(m){ys[m.slice(0,4)]=1;});
-  var b=msg('','A PDF of everything for a month or a year: sales, profit, expenses, money taken out, given out, best sellers, day by day. It is saved in the "Daily Stock Book Reports" folder of your Drive.')+'<div class="gap"></div>'
-   +'<p class="lede">A month</p>'+selIn('repMonth',S.repMonth||ms[0],ms.map(function(m){return {v:m,l:pMonth(m)};}))
-   +'<div class="gap"></div><button class="btn key" data-a="makeReport" data-k="month">Make the '+esc(pMonth(S.repMonth||ms[0]))+' report</button>'
-   +'<p class="lede">A year</p>'+selIn('repYear',S.repYear||Object.keys(ys).sort().reverse()[0],Object.keys(ys).sort().reverse().map(function(y){return {v:y,l:y};}))
-   +'<div class="gap"></div><button class="btn line" data-a="makeReport" data-k="year">Make the '+esc(S.repYear||Object.keys(ys).sort().reverse()[0])+' report</button>'
-   +(S.repLink?'<div class="gap"></div>'+msg('ok','<b>Ready:</b> '+esc(S.repLink.name)+'<div class="gap"></div><a class="btn key" href="'+esc(S.repLink.url)+'" target="_blank" rel="noopener">Open the PDF</a>'):'');
+  var ms=monthList().slice().reverse(),ys={};ms.forEach(function(m){ys[m.slice(0,4)]=1;});ys=Object.keys(ys).sort().reverse();
+  var yr=S.repKind==='year',st=store('dsb_rep')||'big',r=S.repPdf;
+  var b=repSeg('repKind',[['month','A month'],['year','A year']],yr?'year':'month')
+   +(yr?selIn('repYear',S.repYear||ys[0],ys.map(function(y){return {v:y,l:y};})):selIn('repMonth',S.repMonth||ms[0],ms.map(function(m){return {v:m,l:pMonth(m)};})))
+   +'<p class="lede">Design</p>'+repSeg('repStyle',[['big','One big number'],['plain','Plain statement']],st)
+   +msg('',st==='plain'?'Black and white, with a place to sign. Good for a bank or for your records.':'The first page shows what the '+(yr?'year':'month')+' left you, in colour.')
+   +'<div class="gap"></div><button class="btn key" data-a="makePdf">Make PDF</button>'
+   +(r?'<div class="gap"></div>'+msg('ok','<b>Ready:</b> '+esc(r.name)+'<div class="gap"></div><button class="btn key" data-a="pdfPrint">'+(r.share?'Print, save or share':'Print')+'</button><div class="gap"></div><a class="btn line" href="'+r.url+'" download="'+esc(r.name)+'" target="_blank" rel="noopener">'+(r.share?'Open the PDF':'Save the PDF')+'</a>'):'')
+   +'<div class="gap"></div>'+msg('','Page 1 is the summary. The pages after it hold every '+(yr?'month':'day')+', every brand, expenses, what was given out and the cash book.')
+   +'<p class="lede">Google Drive</p><button class="btn line" data-a="makeReport">Save a plain copy in my Drive</button>'
+   +(S.repLink?'<div class="gap"></div>'+msg('ok','<b>Saved:</b> '+esc(S.repLink.name)+'<div class="gap"></div><a class="btn line" href="'+esc(S.repLink.url)+'" target="_blank" rel="noopener">Open it in Drive</a>'):'');
   return {t:'Reports',w:'monthly and yearly PDF',back:'money',b:b};
 }
+function makePdf(){var st=store('dsb_rep')||'big',key=repKey();busy(true,'Making the PDF…');
+  call('reportData',key).then(function(d){return PK.make(REP.pages(d,st),d.shop+' '+d.label).then(function(bl){busy(false);S.repPdf=PK.ready(bl,PK.safe(d.shop+' report '+d.label)+'.pdf');render();
+    var ok=document.querySelector('[data-a=pdfPrint]');if(ok)ok.scrollIntoView({block:'center'});});}).catch(function(e){busy(false);fail((e&&e.message)||String(e));});}
+
+/* =====================================================================
+   PDF KIT · 23 Dec 2026 · the same block sits in the shop app and in Opus.
+   Draws each page as a picture made of real text and shapes, then pdfmake turns
+   the pages into one PDF on this phone. Nothing is loaded until a PDF is asked for.
+   ===================================================================== */
+var PK=(function(){
+  var LIB='https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.10/pdfmake.min.js',CDN='https://cdn.jsdelivr.net/npm/',NS='@expo-google-fonts/noto-';
+  var FONTS={Lora:['lora',400,700,1],Jak:['plus-jakarta-sans',500,800,0],LoraX:[NS+'serif@0.4.2/400Regular/NotoSerif_400Regular.ttf',NS+'serif@0.4.2/700Bold/NotoSerif_700Bold.ttf'],JakX:[NS+'sans@0.4.2/500Medium/NotoSans_500Medium.ttf',NS+'sans@0.4.2/800ExtraBold/NotoSans_800ExtraBold.ttf']},vfs={},defs={};
+  function script(){return window.pdfMake?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src=LIB;s.onload=ok;s.onerror=function(){no(new Error('Could not load the PDF helper. Check your signal and try again.'))};document.head.appendChild(s)})}
+  function file(path){var n=path.split('/').pop();if(vfs[n])return Promise.resolve(n);
+    return fetch(CDN+path).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){var u=new Uint8Array(b),s='';for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));vfs[n]=btoa(s);return n}).catch(function(){throw new Error('Could not load the PDF letters. Check your signal and try again.')})}
+  function font(k){if(defs[k])return Promise.resolve();var f=FONTS[k],own=/X$/.test(k),src=function(w,st){return '@fontsource/'+f[0]+'@5.3.1/files/'+f[0]+'-latin-'+w+'-'+st+'.woff'};
+    return Promise.all((own?[f[0],f[1]]:[src(f[1],'normal'),src(f[2],'normal')].concat(f[3]?[src(f[1],'italic')]:[])).map(file)).then(function(a){defs[k]={normal:a[0],bold:a[1],italics:a[2]||a[0],bolditalics:a[1]}})}
+  var LAT=/[^\u0020-\u007E\u00A0-\u00FF\u0131\u0152\u0153\u02C6\u02DA\u02DC\u2013\u2014\u2018-\u201A\u201C-\u201E\u2022\u2026\u2212]/;
+  function clean(t){return String(t==null?'':t).normalize('NFC').replace(/[\u0300-\u036f\u200b-\u200f\ufe0f]/g,'').replace(/[^\u0020-\u024F\u0250-\u02AF\u1E00-\u1EFF\u2010-\u2026\u20AD-\u20C0\u2212]/g,'')}
+  function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+  /* text: o.f font, o.b bold, o.i italic, o.a start|middle|end. A line with letters the main font lacks (ɔ, ɛ, ŋ) is written in the backup font. */
+  function T(x,y,t,s,c,o){o=o||{};var h=clean(t),f=(o.f||'Jak')+(LAT.test(h)?'X':'');
+    return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" font-family="'+f+'" font-size="'+s+'" fill="'+c+'"'+(o.b?' font-weight="bold"':'')+(o.i?' font-style="italic"':'')+' text-anchor="'+(o.a||'start')+'">'+esc(h)+'</text>'}
+  function R(x,y,w,h,f,r,ex){return '<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+Math.max(0,w).toFixed(1)+'" height="'+Math.max(0,h).toFixed(1)+'" rx="'+(r||0)+'" fill="'+f+'" '+(ex||'')+'/>'}
+  function L(a,b,c,d,s,w){return '<line x1="'+a.toFixed(1)+'" y1="'+b.toFixed(1)+'" x2="'+c.toFixed(1)+'" y2="'+d.toFixed(1)+'" stroke="'+s+'" stroke-width="'+(w||1)+'"/>'}
+  function wrap(t,n){var o=[''];clean(t).split(/\s+/).forEach(function(w){while(w.length>n){if(o[o.length-1])o.push('');o[o.length-1]=w.slice(0,n-1)+'-';w=w.slice(n-1);o.push('')}var l=o[o.length-1];if(l&&(l+' '+w).length>n)o.push(w);else o[o.length-1]=(l?l+' ':'')+w});return o.filter(Boolean)}
+  function para(x,y,t,n,s,c,o,lh){return wrap(t,n).map(function(l,i){return T(x,y+i*s*(lh||1.45),l,s,c,o)}).join('')}
+  function clip(t,n){t=clean(t);return t.length>n?t.slice(0,n-1).trim()+'…':t}
+  function kente(x,y,w,h){var g=R(x,y,w,h,'#E8A80C');for(var k=x;k<x+w-1;k+=30)[[12,6,'#1E7A44'],[22,3,'#B0281E'],[26,3,'#1A1A1A']].forEach(function(m){var s=Math.min(m[1],x+w-k-m[0]);if(s>0)g+=R(k+m[0],y,s,h,m[2])});return g}
+  /* pages: [{w,h,g}] all the same size → a PDF blob */
+  function make(pages,title){
+    var all=pages.map(function(p){return p.g}).join(''),need=Object.keys(FONTS).filter(function(k){return all.indexOf('font-family="'+k+'"')>=0});if(need.indexOf('Jak')<0)need.push('Jak');
+    return script().then(function(){return Promise.all(need.map(font))}).then(function(){
+      var c=[];pages.forEach(function(p,i){c.push({svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+p.w+'" height="'+p.h+'" viewBox="0 0 '+p.w+' '+p.h+'">'+p.g+'</svg>',width:p.w,absolutePosition:{x:0,y:0}});c.push(i<pages.length-1?{text:'',pageBreak:'after'}:{text:''})});
+      return new Promise(function(ok,no){try{window.pdfMake.createPdf({pageSize:{width:pages[0].w,height:pages[0].h},pageMargins:0,info:{title:title},defaultStyle:{font:'Jak'},content:c},null,defs,vfs).getBlob(ok)}catch(e){no(e)}})})}
+  /* what the "ready" card needs: a link, a name, and whether this phone has a share menu */
+  function ready(blob,name){var f=null;try{f=new File([blob],name,{type:'application/pdf'})}catch(e){}
+    var share=false;try{share=!!(f&&navigator.canShare&&navigator.canShare({files:[f]})&&/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent+(navigator.maxTouchPoints>1?' iPad':'')))}catch(e){}
+    return {url:URL.createObjectURL(blob),name:name,file:f,share:share}}
+  function print(r){if(r.share){navigator.share({files:[r.file],title:r.name}).catch(function(e){if(!e||e.name!=='AbortError')window.open(r.url,'_blank')});return}
+    var i=document.getElementById('pkPrint');if(i)i.remove();i=document.createElement('iframe');i.id='pkPrint';i.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+    i.onload=function(){try{i.contentWindow.focus();i.contentWindow.print()}catch(e){window.open(r.url,'_blank')}};i.src=r.url;document.body.appendChild(i)}
+  function safe(n){return clean(n).replace(/[^\w .\-\u00C0-\u02AF]/g,'').replace(/\s+/g,' ').trim()}
+  return {T:T,R:R,L:L,wrap:wrap,para:para,clip:clip,kente:kente,make:make,ready:ready,print:print,safe:safe};
+})();
+/* ---------- the shop's report, in two designs (S2 plain statement, S3 one big number) ---------- */
+var REP=(function(){
+  var MO=['January','February','March','April','May','June','July','August','September','October','November','December'],W=595,H=842,T=PK.T,R=PK.R,L=PK.L;
+  function m0(n){return 'GHS '+Math.round(Math.abs(n)).toLocaleString('en-GB')}
+  function M(n){return (Math.round(n)<0?'-':'')+m0(n)}
+  function n2(n){n=Math.round(n*100)/100;var s=Math.abs(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});return n<0?'('+s+')':s}
+  function sum(a,k){return a.reduce(function(x,y){return x+(Number(y[k])||0)},0)}
+  function group(a,n,word){a=a.filter(function(x){return Math.abs(x.v)>=.005});if(a.length<=n)return a;return a.slice(0,n-1).concat([{n:word+' ('+(a.length-n+1)+')',v:sum(a.slice(n-1),'v')}])}
+  function top(a){return a.reduce(function(x,y){return !x||y.s>x.s?y:x},null)}
+  function dayName(d){return +d.slice(8)+' '+MO[+d.slice(5,7)-1]}
+  function work(r){var X={r:r,year:r.year,s:sum(r.days,'s'),p:sum(r.days,'p')};X.exp=sum(r.exp,'v');X.left=X.p-X.exp;
+    if(r.year)X.bars=MO.map(function(n,i){var k=('0'+(i+1)).slice(-2),l=r.days.filter(function(d){return d.d.slice(5,7)===k}),e=sum((r.expMonths||[]).filter(function(q){return q.m===k}),'v');return{n:n.slice(0,3),full:n,s:sum(l,'s'),p:sum(l,'p'),e:e,c:sum(l,'c'),days:l.length}});
+    else{var nd=new Date(+r.key.slice(0,4),+r.key.slice(5),0).getDate();X.bars=[];for(var i=1;i<=nd;i++){var ds=r.key+'-'+('0'+i).slice(-2),f=r.days.filter(function(d){return d.d===ds})[0];X.bars.push({n:String(i),s:f?f.s:0,p:f?f.p:0})}}
+    X.best=top(r.year?X.bars:r.days);if(X.best&&!(X.best.s>0))X.best=null;
+    var c=r.cash;X.cash=[['Cash counted from sales',c.counted],['Money put in',c.inn],['Stock bought',-c.stock],['Expenses paid',-X.exp],['Taken for the house',-c.house],['Taken for other things',-c.other]];X.cl=X.cash.reduce(function(a,b){return a+b[1]},0);
+    X.word=r.year?'year':'month';X.when=r.year?'in '+r.key:'in '+r.label;return X}
+  function say(X){if(!X.r.days.length)return 'No day was filed '+X.when+', so there are no sales to show yet.';
+    return 'The shop sold '+M(X.s)+' '+X.when+(X.p>=0?' and made '+M(X.p)+' profit. ':' but lost '+m0(X.p)+' on what it sold. ')+(X.exp>0?'After expenses of '+M(X.exp)+', ':'No expenses were written down, so ')+(X.left>=0?M(X.left)+' was left.':'the shop ended '+m0(X.left)+' short.')+(X.best?' The best '+(X.year?'month was '+X.best.full:'day was '+dayName(X.best.d))+'.':'')}
+  function cols(X,x,y,w,h,c,hi,mut,f){var a=X.bars,mx=Math.max.apply(null,a.map(function(z){return z.s}).concat([1])),bw=w/a.length,g=L(x,y+h,x+w,y+h,mut,.6);
+    a.forEach(function(z,i){var q=h*Math.max(0,z.s)/mx;if(q)g+=R(x+i*bw+bw*.16,y+h-q,bw*.68,q,z.s===mx?hi:c,Math.min(3,q/2));if(X.year||i%5===4||i===0)g+=T(x+i*bw+bw/2,y+h+12,X.year&&w<300?z.n[0]:z.n,8,mut,{a:'middle',f:f})});return g}
+  function twin(X,x,y,w,h,c1,c2,mut){var a=X.bars,mx=Math.max.apply(null,a.map(function(z){return Math.max(z.s,z.p)}).concat([1])),bw=w/12,g=L(x,y+h,x+w,y+h,mut,.6);
+    a.forEach(function(z,i){var q=h*Math.max(0,z.s)/mx,l=h*Math.max(0,z.p)/mx;if(q)g+=R(x+i*bw+bw*.14,y+h-q,bw*.72,q,c1,Math.min(3,q/2));if(l)g+=R(x+i*bw+bw*.14,y+h-l,bw*.72,l,c2,Math.min(3,l/2));g+=T(x+i*bw+bw/2,y+h+12,z.n,8,mut,{a:'middle'})});return g}
+  /* S2 */
+  function plain(X){var I='#1B1B1B',m='#6A6A6A',f='Lora',r=X.r,y=122,g=T(297.5,58,PK.clip(r.shop,38),25,I,{a:'middle',b:1,f:f})+T(297.5,78,'Statement for '+(X.year?'the year ':'')+r.label,11.5,m,{a:'middle',i:1,f:f})+L(40,94,555,94,I,1.6)+L(40,97.5,555,97.5,I,.5)+T(555,112,'All figures in Ghana cedis',8,m,{a:'end',i:1,f:f})+T(40,112,r.days.length+(r.days.length===1?' day filed':' days filed'),8,m,{i:1,f:f});y=132;
+    function sec(t){g+=T(40,y,t,12,I,{b:1,f:f})+L(40,y+7,555,y+7,I,.7);y+=23}
+    function row(a,b,t){if(t)g+=L(415,y-12,555,y-12,I,.7);g+=T(t?40:52,y,a,10,I,{b:t,f:f})+T(555,y,n2(b),10,I,{a:'end',b:t,f:f});if(t)g+=L(415,y+5,555,y+5,I,.6)+L(415,y+7.5,555,y+7.5,I,.6);y+=t?28:16.5}
+    sec('Profit');row('Sales',X.s);row('Cost of what was sold',-(X.s-X.p));row('Profit on sales',X.p,1);group(r.exp,6,'Other expenses').forEach(function(e){row(PK.clip(e.n,60),-e.v)});if(!r.exp.length)row('Expenses',0);row('Left after expenses',X.left,1);
+    sec('Cash');X.cash.forEach(function(a){row(a[0],a[1])});row('Cash left from the '+X.word,X.cl,1);
+    g+=T(40,y,'Best sellers',12,I,{b:1,f:f})+L(40,y+7,285,y+7,I,.7);r.brands.slice(0,6).forEach(function(b,i){g+=T(52,y+24+i*16.5,PK.clip(b.n,28),10,I,{f:f})+T(285,y+24+i*16.5,n2(b.s),10,I,{a:'end',f:f})});if(!r.brands.length)g+=T(52,y+24,'Nothing sold yet',10,m,{i:1,f:f});
+    g+=T(310,y,X.year?'Sales by month':'Sales by day',12,I,{b:1,f:f})+L(310,y+7,555,y+7,I,.7)+cols(X,310,y+20,245,82,'#BDBDBD','#3A3A3A',m,f);y+=128;
+    g+=L(40,y,555,y,'#CFCFCF',.7)+PK.para(40,y+17,say(X),104,10,I,{i:1,f:f},1.35)+L(40,780,210,780,I,.6)+T(40,791,'Signed by the owner',8,m,{f:f})+L(385,780,555,780,I,.6)+T(385,791,'Date',8,m,{f:f});return g}
+  /* S3 */
+  function big(X){var D='#2B0F1C',A='#F7B267',P='#F2789B',m='#C9A9B5',I='#2A1019',d='#7A5965',r=X.r,g=R(0,0,W,470,D)+R(0,470,W,372,'#FFF9F4'),v=M(X.left);
+    g+=T(40,50,PK.clip(r.shop,34).toUpperCase(),10,A,{b:1})+T(555,50,r.label.toUpperCase(),10,A,{a:'end',b:1})+T(40,96,X.left>=0?'After everything, the '+X.word+' left you':'After everything, the '+X.word+' ended short by',14,'#F5ECEF')+T(38,160,X.left>=0?v:m0(X.left),v.length>13?46:58,'#ffffff',{b:1})+PK.para(40,190,say(X),80,11,m,{},1.5);
+    [['Sold',X.s,'#ffffff'],['Profit',X.p,A],['Spent on expenses',X.exp,P]].forEach(function(s,i){g+=T(40+i*175,266,s[0],10,m)+T(40+i*175,287,M(s[1]),18,s[2],{b:1})});
+    g+=X.year?twin(X,40,322,515,112,'#6B3A4E',A,m)+R(438,303,8,8,'#6B3A4E',2)+T(450,310,'Sales',8,m)+R(490,303,8,8,A,2)+T(502,310,'Profit',8,m):cols(X,40,322,515,112,'#8A4A63',A,m)+T(555,310,'Sales, day by day',8,m,{a:'end'});
+    g+=T(40,502,'What sold most',14,I,{b:1});var br=r.brands.slice(0,6),mx=Math.max.apply(null,br.map(function(b){return b.s}).concat([1]));
+    br.forEach(function(b,i){var y=520+i*27;g+=T(40,y+8,PK.clip(b.n,26),9,I)+T(280,y+8,M(b.s),9,I,{a:'end',b:1})+R(40,y+13,240,5,'#F6E1E6',2.5)+R(40,y+13,Math.max(0,240*b.s/mx),5,'#D9577D',2.5)});if(!br.length)g+=T(40,530,'Nothing sold yet.',10,d);
+    g+=T(315,502,'Where the money went',14,I,{b:1});
+    var o=X.cash.filter(function(a){return a[1]<0}).map(function(a){return[a[0].replace('Taken for','For'),-a[1]]}),tot=o.reduce(function(a,b){return a+b[1]},0),cs=['#7E1C3B','#D9577D','#F7B267','#C9A9B5'],an=-Math.PI/2,cx=366,cy=582,ro=50,ri=30;
+    if(!o.length)g+=T(315,530,'No money was taken out.',10,d);
+    o.forEach(function(a,i){var share=a[1]/tot,e=an+2*Math.PI*share;function pt(q,t){return (cx+q*Math.cos(t)).toFixed(2)+' '+(cy+q*Math.sin(t)).toFixed(2)}
+      if(share>.999)g+='<circle cx="'+cx+'" cy="'+cy+'" r="40" fill="none" stroke="'+cs[i]+'" stroke-width="20"/>';
+      else g+='<path d="M'+pt(ro,an)+' A'+ro+' '+ro+' 0 '+(share>.5?1:0)+' 1 '+pt(ro,e)+' L'+pt(ri,e)+' A'+ri+' '+ri+' 0 '+(share>.5?1:0)+' 0 '+pt(ri,an)+' Z" fill="'+cs[i]+'" stroke="#FFF9F4" stroke-width="1.5"/>';an=e;
+      g+=R(432,532+i*29,9,9,cs[i],2)+T(446,540+i*29,a[0],8.5,I)+T(446,552+i*29,M(a[1]),8.5,d,{b:1})});
+    return g+R(40,702,515,86,'#FBE3EA',18)+T(62,730,'Cash left from the '+X.word,10.5,d)+T(62,762,M(X.cl),26,'#7E1C3B',{b:1})+PK.para(320,729,'Cash counted, plus money put in, minus stock, expenses and what was taken out.',38,9.5,I)}
+  /* the pages after the summary: every figure, flowing over as many pages as it needs */
+  function detail(X,st){var S=st==='plain',f=S?'Lora':'Jak',I=S?'#1B1B1B':'#2A1019',m=S?'#6A6A6A':'#7A5965',r=X.r,pages=[],g='',y=0,rh=18;
+    function open(){g=(S?'':R(0,0,W,8,'#7E1C3B'))+T(40,46,PK.clip(r.shop,30)+' · '+r.label,15,I,{b:1,f:f})+T(40,61,'The figures behind page 1, in Ghana cedis',8.5,m,{f:f,i:S});y=88}
+    function shut(){pages.push(g)}
+    function table(title,cs,rows,total){if(!rows.length)return;if(y+70>790){shut();open()}
+      function head(t){g+=T(40,y,t,12,I,{b:1,f:f});y+=17;cs.forEach(function(c){g+=T(c.x,y,c.t,8,m,{b:1,a:c.a||'start',f:f})});y+=5;if(S){g+=L(40,y,555,y,I,.7)}}
+      head(title);rows.concat(total?[total]:[]).forEach(function(w,i){var t=total&&i===rows.length;if(y+rh>796){shut();open();head(title+', continued')}
+        if(t)g+=S?L(40,y,555,y,I,.8):R(34,y,527,rh,'#7E1C3B',5);else if(!S&&i%2===0)g+=R(34,y,527,rh,'#FBEFF3',4);else if(S)g+=L(40,y+rh,555,y+rh,'#DDDDDD',.4);
+        cs.forEach(function(c,j){g+=T(c.x,y+12.5,PK.clip(w[j],c.n||22),9,t&&!S?'#ffffff':I,{a:c.a||'start',b:t,f:f})});y+=rh});y+=24}
+    open();var E={a:'end'};function c(t,x,a,n){return{t:t,x:x,a:a,n:n}}
+    if(X.year)table('Month by month',[c('Month',46),c('Days',160,'end'),c('Sales',250,'end'),c('Profit',340,'end'),c('Expenses',430,'end'),c('Left over',549,'end')],X.bars.filter(function(b){return b.days||b.e}).map(function(b){return[b.full,String(b.days),n2(b.s),n2(b.p),n2(b.e),n2(b.p-b.e)]}),['Total',String(r.days.length),n2(X.s),n2(X.p),n2(X.exp),n2(X.left)]);
+    else table('Day by day',[c('Day',46),c('Sales',215,'end'),c('Profit',305,'end'),c('Cash counted',410,'end'),c('Saved by',435,'start',20)],r.days.map(function(d){return[new Date(d.d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),n2(d.s),n2(d.p),n2(d.c),d.by||'']}),['Total',n2(X.s),n2(X.p),n2(sum(r.days,'c')),'']);
+    table('Every brand',[c('Brand',46,'start',38),c('Sales',340,'end'),c('Profit',440,'end'),c('Bought',549,'end')],r.brands.map(function(b){return[b.n,n2(b.s),n2(b.p),String(Math.round(b.q*100)/100)]}),['Total',n2(sum(r.brands,'s')),n2(sum(r.brands,'p')),'']);
+    table('Expenses by type',[c('Type',46,'start',60),c('Amount',549,'end')],r.exp.map(function(e){return[e.n,n2(e.v)]}),['Total',n2(X.exp)]);
+    table('Given out, at cost',[c('Where',46,'start',40),c('Amount',549,'end')],[['Into the house',n2(r.gave.house)],['Free to people',n2(r.gave.free)]],['Total',n2(r.gave.all)]);
+    table('Cash book',[c('Day',46),c('What',120,'start',48),c('By',385,'start',14),c('Amount',549,'end')],r.lines.map(function(l){return[dayName(l.d).replace(/ (\w{3})\w*$/,' $1'),l.w,l.by||'',(l.v>0?'+':'')+n2(l.v)]}));
+    shut();return pages}
+  function pages(r,st){var X=work(r),f=st==='plain'?'Lora':'Jak',c=st==='plain'?'#6A6A6A':'#7A5965',ps=[st==='plain'?plain(X):big(X)].concat(r.days.length||r.lines.length||r.exp.length?detail(X,st):[]);
+    return ps.map(function(g,i){return{w:W,h:H,g:g+T(40,818,'Made from the Daily Stock Book on '+dayName(r.made)+' '+r.made.slice(0,4),7.5,c,{f:f})+T(555,818,'Page '+(i+1)+' of '+ps.length,7.5,c,{a:'end',f:f})}})}
+  return {pages:pages,work:work};
+})();
 
 /* ---------- phone alerts (Firebase), as in the other apps ---------- */
 var PUSH_K={on:'dsb_push_on',tok:'dsb_push_tok'};
@@ -2245,9 +2363,12 @@ document.addEventListener('click',function(e){
   if(a==='personToggle'){runThen('savePerson',[{name:el.getAttribute('data-n'),active:el.getAttribute('data-v')==='1'}],function(r){S.people=r;render();});return;}
   if(a==='openBackup'){runThen('backupInfo',[],function(r){S.backup=r;go('backup');},'Loading…');return;}
   if(a==='backupNow'){runThen('backupNow',[],function(r){S.backup=Object.assign({},S.backup||{},{last:r.when,folderUrl:r.folderUrl});toast('Backup saved to your Drive.');render();},'Backing up…');return;}
-  if(a==='openReports'){S.repLink=null;go('reports');return;}
-  if(a==='makeReport'){var ms=monthList().slice().reverse(),key=el.getAttribute('data-k')==='year'?(S.repYear||ms[0].slice(0,4)):(S.repMonth||ms[0]);
-    runThen('makeReport',[key],function(r){S.repLink=r;render();},'Making the PDF…');return;}
+  if(a==='openReports'){S.repLink=S.repPdf=null;go('reports');return;}
+  if(a==='makeReport'){runThen('makeReport',[repKey()],function(r){S.repLink=r;render();},'Saving the copy…');return;}
+  if(a==='repKind'){S.repKind=el.getAttribute('data-v');S.repPdf=S.repLink=null;render();return;}
+  if(a==='repStyle'){store('dsb_rep',el.getAttribute('data-v'));S.repPdf=null;render();return;}
+  if(a==='makePdf'){makePdf();return;}
+  if(a==='pdfPrint'){if(S.repPdf)PK.print(S.repPdf);return;}
   if(a==='openAlerts'){S.pushCfg=null;go('alerts');call('pushConfig').then(function(c){S.pushCfg=c;if(S.screen==='alerts')render();}).catch(function(x){fail(x.message||String(x));});return;}
   if(a==='pushOnBtn'){pushTurnOn();return;}
   if(a==='saveAlertHours'){var dr=S.alertDraft||{};runThen('setAlertHours',[Number(dr.eh),Number(dr.mh)],function(c){S.pushCfg=c;S.alertDraft=null;toast('Saved. The close-the-day reminder comes at '+hourOpts()[c.eveningHour].l+'.');render();});return;}
@@ -2262,7 +2383,7 @@ document.addEventListener('change',function(e){
   var f=el.getAttribute&&el.getAttribute('data-f');
   if(f==='cbMonth'){S.cbMonth=el.value;render();return;}
   if(f==='fix.date'){if(el.value>todayISO()){fail('That day has not happened yet.');return;}S.fix.pack=null;S.fix.vals={};if(el.value!==todayISO())S.fix.when='start';render();return;}
-  if(f==='repMonth'||f==='repYear'){S.repLink=null;render();return;}
+  if(f==='repMonth'||f==='repYear'){S[f]=el.value;S.repLink=S.repPdf=null;render();return;}
   if(f==='loginName'){S.loginName=el.value;return;}
 });
 document.addEventListener('keydown',function(e){
