@@ -13,7 +13,7 @@
  * ▶ CHANGE THIS NAME EVERY TIME YOU UPLOAD A NEW VERSION (any new text works, e.g. add the date).
  *   Phones then throw away the old saved copy and take the new one.
  */
-const VERSION = 'dailystock-2026-12-23-reports';
+const VERSION = 'dailystock-2026-12-23c-reports';
 
 const CACHE = 'dsb-app-' + VERSION;
 const STORE_WAIT = 2000;      // longest wait for the phone's saved copy
@@ -39,11 +39,11 @@ function fromStore(key) {
 }
 function helpPage() {
   return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daily Stock Book</title>
-<body style="margin:0;background:#140E12;color:#F5ECEF;font:16px -apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box">
+<body style="margin:0;background:#0C1514;color:#E6F4F1;font:16px -apple-system,Segoe UI,Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;box-sizing:border-box">
 <div style="max-width:360px;text-align:center"><h2 style="margin:0 0 8px">Can't reach the internet</h2>
-<p style="color:#B9A3AC">The app has not been saved on this phone yet, so it needs the internet the first time.</p>
-<p><a href="./" style="display:inline-block;background:#F2789B;color:#2A0B16;padding:12px 18px;border-radius:12px;font-weight:800;text-decoration:none">Try again</a></p>
-<p><a href="./?reset" style="color:#F2789B">Repair the app</a></p></div></body>`, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+<p style="color:#9CB8B2">The app has not been saved on this phone yet, so it needs the internet the first time.</p>
+<p><a href="./" style="display:inline-block;background:#3CCFB4;color:#06201B;padding:12px 18px;border-radius:12px;font-weight:800;text-decoration:none">Try again</a></p>
+<p><a href="./?reset" style="color:#3CCFB4">Repair the app</a></p></div></body>`, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
 // ---------- install: save the app's own files (never fails, so it can never block an update)
