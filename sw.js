@@ -13,7 +13,7 @@
  * ▶ CHANGE THIS NAME EVERY TIME YOU UPLOAD A NEW VERSION (any new text works, e.g. add the date).
  *   Phones then throw away the old saved copy and take the new one.
  */
-const VERSION = 'dailystock-2026-12-25-sheet-reports';
+const VERSION = 'dailystock-2026-12-26-excel';
 
 const CACHE = 'dsb-app-' + VERSION;
 const STORE_WAIT = 2000;      // longest wait for the phone's saved copy
